@@ -34,26 +34,28 @@
   ];
 
   const CATEGORIES = [
-    { id: 'Misterios', color: '#ec4899', icon: '👁️' },
-    { id: 'Garajes', color: '#22d3ee', icon: '🔧' },
-    { id: 'Armas', color: '#ef4444', icon: '🎯' },
-    { id: 'Eventos', color: '#f59e0b', icon: '🎉' },
-    { id: 'Propiedades', color: '#a855f7', icon: '🏠' }
+    { id: 'Misterios', color: '#ec4899', icon: '👁️', glyph: 'sparkle' },
+    { id: 'Garajes', color: '#0ea5e9', icon: '🔧', glyph: 'car' },
+    { id: 'Armas', color: '#ef4444', icon: '🎯', glyph: 'target' },
+    { id: 'Eventos', color: '#f59e0b', icon: '🎉', glyph: 'flag' },
+    { id: 'Propiedades', color: '#8b5cf6', icon: '🏠', glyph: 'key' }
   ];
 
   /* Categorías de la capa GTADB (códigos generados por tools/build_leonida_data.py) */
   const GTADB_CATS = {
-    arm: { label: 'Armerías', color: '#ef4444' },
-    gar: { label: 'Talleres', color: '#22d3ee' },
-    ref: { label: 'Refugios', color: '#a855f7' },
-    tra: { label: 'Transporte', color: '#38bdf8' },
-    srv: { label: 'Servicios', color: '#94a3b8' },
-    oci: { label: 'Ocio', color: '#f59e0b' },
-    com: { label: 'Comida', color: '#fb7185' },
-    tie: { label: 'Tiendas', color: '#c084fc' },
-    hot: { label: 'Hoteles', color: '#f472b6' },
-    nat: { label: 'Lugares notables', color: '#34d399' },
-    otr: { label: 'Otros', color: '#64748b' }
+    arm: { label: 'Armerías', color: '#dc2626', glyph: 'target' },
+    gar: { label: 'Talleres', color: '#0891b2', glyph: 'car' },
+    ref: { label: 'Refugios', color: '#7c3aed', glyph: 'key' },
+    tra: { label: 'Transporte', color: '#2563eb', glyph: 'plane' },
+    srv: { label: 'Servicios', color: '#6366f1', glyph: 'plus' },
+    oci: { label: 'Ocio', color: '#f59e0b', glyph: 'star' },
+    com: { label: 'Comida', color: '#f97316', glyph: 'food' },
+    tie: { label: 'Tiendas', color: '#16a34a', glyph: 'cash' },
+    hot: { label: 'Hoteles', color: '#db2777', glyph: 'bed' },
+    nat: { label: 'Lugares notables', color: '#0d9488', glyph: 'diamond' },
+    res: { label: 'Residencial', color: '#ca8a04', glyph: 'house' },
+    ind: { label: 'Industria y oficinas', color: '#78716c', glyph: 'factory' },
+    otr: { label: 'Otros', color: '#94a3b8', glyph: 'pin' }
   };
 
   const C = 'Estimación comunitaria · no confirmado oficialmente';
@@ -67,7 +69,7 @@
       desc: 'Rumor viral: un balcón con persianas venecianas frente al mar esconde una caja tras el aire acondicionado.' },
     { id: 'poi-silenthill', reelId: 'reel-silenthill', category: 'Misterios', county: 'kelly',
       title: 'Motel con niebla (Port Gellhorn)', district: 'La Cascara Motel · Port Gellhorn',
-      anchor: 'L806', anchorName: 'La Cascara Motel, Port Gellhorn', x: -6860, y: 3970,
+      anchor: 'L806', anchorName: 'La Cascara Motel, Gellhorn Ave, Port Gellhorn', x: -6866, y: 3959,
       trigger: '03:00 – 04:30 · Niebla', reward: 'Linterna + cinta estática', claim: C,
       desc: 'Con niebla de madrugada, el hueco de escaleras del motel parecería cambiar y emitir estática por radio.' },
     { id: 'poi-garage', reelId: 'reel-garage', category: 'Misterios', county: 'vice-dale',
@@ -282,7 +284,7 @@
   };
 
   window.LEONIDA_DATA = Object.freeze({
-    version: '2.0.0',
+    version: '2.1.0',
     disclaimer: 'Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.',
     counties: COUNTIES, categories: CATEGORIES, gtadbCats: GTADB_CATS,
     pois: POIS, reels: REELS, catalog: CATALOG

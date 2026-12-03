@@ -3,27 +3,33 @@
 Genera data/leonida-geo.js a partir del dataset abierto de GTADB.org.
 
 Fuente: GTA VI Landmarks Data (CC BY 4.0) — https://map.gtadb.org
-Copia auditada: github.com/EmilienGriffon/leonida-map @ a2857d8
-  - map/data/6/landmarks.json   (5.066 lugares: nombre, coordenadas de juego, etiquetas)
-  - markers/place-labels.json   (centroides de regiones, ciudades y distritos)
+Copias auditadas:
+  - github.com/rolux/gtadb.org @ c47b7af  map/data/6/landmarks.json (5.723 lugares)
+  - github.com/EmilienGriffon/leonida-map @ a2857d8  markers/place-labels.json
+    (centroides de regiones, ciudades y distritos generados a partir de GTADB)
+  - landmask.npy (opcional): fracción de tierra por celda de 80 u generada por
+    tools/build_tiles.py a partir de las teselas Yanis V18 (CC BY 4.0, GTADB).
 
 Cambios realizados sobre los datos originales (requisito CC BY 4.0):
   * Solo se conservan lugares con nombre y coordenadas; se recortan campos.
   * Las etiquetas se agrupan en categorías propias de Vice Hub.
   * La línea de costa y los límites de condado NO vienen en el dataset: se
-    DERIVAN aquí a partir de la densidad de lugares (estimación, no oficial).
+    DERIVAN aquí a partir de la máscara de tierra de las teselas (o, sin ella,
+    de la densidad de lugares) y de los nombres de condado (estimación, no oficial).
 
 Uso (sin dependencias de red, solo numpy):
-  python3 -I tools/build_leonida_data.py landmarks.json place-labels.json data/leonida-geo.js
+  python3 -I tools/build_leonida_data.py landmarks.json place-labels.json data/leonida-geo.js [landmask.npy]
 """
 import base64
 import json
+import re
 import sys
 from collections import deque
 
 import numpy as np
 
-SRC_COMMIT = "EmilienGriffon/leonida-map@a2857d880b9d4982c535ff84884b7afdec6ac79f"
+SRC_COMMIT = ("rolux/gtadb.org@c47b7afd8 (landmarks, teselas Yanis V18) · "
+              "EmilienGriffon/leonida-map@a2857d880b9d4982c535ff84884b7afdec6ac79f (place-labels)")
 
 COUNTIES = [  # índice 1..5 en la rejilla
     ("vice-dale", "Vice-Dale County"),
@@ -38,19 +44,41 @@ CATS = [  # (código, etiquetas GTADB)
     ("gar", {"#modshop", "#pay'n'spray"}),
     ("ref", {"#safehouse"}),
     ("tra", {"#airport", "#train", "#metro", "#metromover", "#bus", "#marina", "transportation"}),
-    ("srv", {"#gas", "#hospital", "#police", "#jail", "government"}),
+    ("srv", {"#gas", "#hospital", "#police", "#jail", "government", "public"}),
     ("oci", {"#racetrack", "#nightclub", "#stripclub", "#bar", "#tennis", "#gym", "leisure", "events"}),
     ("com", {"#food", "#fastfood", "#ice", "#drinks", "restaurant"}),
     ("tie", {"#clothes", "#shoes", "#supermarket", "#electronics", "#jewels", "#liquor",
              "#tattoos", "#hair", "#vendor", "retail", "supermarket"}),
     ("hot", {"hotel"}),
     ("nat", {"natural", "landmark", "#landmark", "#curiosity", "#sculpture", "point-of-interest"}),
+    ("res", {"residential"}),
+    ("ind", {"industrial", "utilities", "office", "construction"}),
 ]
 
+# Si las etiquetas no bastan, se usan palabras clave del nombre (categorización propia
+# de Vice Hub, aproximada; no forma parte del dataset original).
+KEYWORDS = [
+    ("gar", r"auto|autos|autocare|auto repair|repair|salvage|tires?|car wash|body shop|mechanic|customs"),
+    ("tra", r"bus stop|station|airport|airfield|marina|dock|docks|pier|ferry|metro|parking|heliport|terminal|bridge|toll"),
+    ("hot", r"hotel|aparthotel|motel|inn|resort|suites|hostel|lodge"),
+    ("com", r"restaurant|diner|cafe|café|pizza|pizzeria|burger|grill|taco|tacos|bbq|bakery|kitchen|donuts?|chicken|seafood|sushi|steakhouse|coffee|cantina|eatery|deli|food|foods|cooking"),
+    ("oci", r"bar|club|lounge|casino|theat(er|re)|cinema|arena|stadium|golf|bowling|arcade|gym|museum|gallery|opera|ballet|pub|tavern|saloon|speedway|raceway|aquarium|zoo|amphitheat(er|re)"),
+    ("tie", r"store|shop|mart|market|pharmacy|mall|outlet|boutique|liquor|pawn|jewel(s|ry|ers)?|dealership|motors|supply|hardware|salon|barber|laundromat|laundry|plaza|tattoo|clothing|appliances|imports|furniture"),
+    ("srv", r"church|school|hospital|clinic|police|fire|court|courthouse|library|post office|bank|city hall|cemetery|chapel|academy|university|college|prison|jail|gas|fuel|sheriff|medical"),
+    ("nat", r"beach|island|lake|river|swamp|bay|creek|forest|trail|park|reserve|lagoon|canal|springs?|preserve|lighthouse|monument|statue"),
+    ("res", r"apartments?|condos?|condominiums?|residences?|house|homes?|villas?|estates?|mansion|trailer|lofts|townhomes?|cottages?"),
+    ("ind", r"warehouse|factory|plant|industrial|offices?|construction|depot|yard|storage|power|substation|refinery|mill|tanks?|recycling|junkyard|scrapyard|quarry|farm|hangar|distribution|radio mast|antenna"),
+]
+KEYWORDS = [(code, re.compile(r"\b(" + rx + r")\b", re.I)) for code, rx in KEYWORDS]
 
-def categorize(tags):
+
+def categorize(tags, name=""):
     for code, keys in CATS:
         if keys & set(tags):
+            return code
+    first = name.split(",")[0]
+    for code, rx in KEYWORDS:
+        if rx.search(first):
             return code
     return "otr"
 
@@ -137,7 +165,7 @@ def ring_area(r):
     return 0.5 * sum(r[i][0] * r[i - 1][1] - r[i - 1][0] * r[i][1] for i in range(len(r)))
 
 
-def main(lm_path, labels_path, out_path):
+def main(lm_path, labels_path, out_path, mask_path=None):
     lm = json.load(open(lm_path, encoding="utf-8"))
     labels = json.load(open(labels_path, encoding="utf-8"))
     pts = [(k, v) for k, v in lm.items() if isinstance(v[1], list) and len(v[1]) == 2]
@@ -196,12 +224,17 @@ def main(lm_path, labels_path, out_path):
         ring = rdp(ring[: far + 1], eps)[:-1] + rdp(ring[far:] + [ring[0]], eps)[:-1]
         return [round(v) for c, r in ring for v in (x0 + c * CELL, y1 - r * CELL)]
 
-    # Cierre morfológico (dilatar + erosionar) y relleno de huecos interiores:
-    # une barrios cercanos y cierra lagunas pequeñas en el interior de la costa.
-    m = (field > LEVEL).astype(float)
-    m = (blur(m, 1.8) > 0.08).astype(float)
-    m = (blur(m, 1.8) > 0.92).astype(float)
-    m = np.maximum(m, (field > LEVEL).astype(float))
+    tile_frac = np.load(mask_path) if mask_path else None
+    if tile_frac is not None:
+        assert tile_frac.shape == (rows, cols), tile_frac.shape
+        # Costa a partir de las teselas: tierra = más de la mitad de la celda
+        m = (tile_frac > 0.5).astype(float)
+    else:
+        # Cierre morfológico (dilatar + erosionar): une barrios cercanos.
+        m = (field > LEVEL).astype(float)
+        m = (blur(m, 1.8) > 0.08).astype(float)
+        m = (blur(m, 1.8) > 0.92).astype(float)
+        m = np.maximum(m, (field > LEVEL).astype(float))
     outside = np.zeros_like(m, dtype=bool)
     q = deque([(0, 0)])
     outside[0, 0] = True
@@ -231,8 +264,11 @@ def main(lm_path, labels_path, out_path):
             if len(comp) < 350:
                 for r, c in comp:
                     m[r, c] = 1.0
-    landf = blur(m, 1.3)
-    field = np.maximum(field, landf * LEVEL * 2)  # coherente para condados y GPS
+    landf = blur(m, 1.0 if tile_frac is not None else 1.3)
+    if tile_frac is not None:
+        field = landf * LEVEL * 2  # condados recortados a la costa de las teselas
+    else:
+        field = np.maximum(field, landf * LEVEL * 2)  # coherente para condados y GPS
     land_rings = [r for r in marching_squares(landf, 0.5) if abs(ring_area(r)) > 2]
     land = [to_world_ring(r, 0.45) for r in land_rings]
 
@@ -247,7 +283,13 @@ def main(lm_path, labels_path, out_path):
     nrows, ncols = rows // NAV, cols // NAV
     navfield = field[: nrows * NAV, : ncols * NAV].reshape(nrows, NAV, ncols, NAV).max(axis=(1, 3))
     navcounty = county[: nrows * NAV, : ncols * NAV][::NAV, ::NAV]
-    nav = np.where(navfield > LEVEL * 0.6, navcounty, 0).astype(np.uint8)
+    if tile_frac is not None:
+        # GPS: celdas con algo de tierra (puentes y calzadas estrechas incluidos)
+        navland = tile_frac[: nrows * NAV, : ncols * NAV].reshape(nrows, NAV, ncols, NAV).max(axis=(1, 3)) > 0.22
+        navcounty = county[: nrows * NAV, : ncols * NAV].reshape(nrows, NAV, ncols, NAV)[:, 0, :, 0]
+        nav = np.where(navland, navcounty, 0).astype(np.uint8)
+    else:
+        nav = np.where(navfield > LEVEL * 0.6, navcounty, 0).astype(np.uint8)
     # Mantener solo la componente conectada mayor + islas con lugares
     nav_b64 = base64.b64encode(nav.tobytes()).decode()
 
@@ -275,7 +317,7 @@ def main(lm_path, labels_path, out_path):
         flags = ("u" if "unconfirmed" in tags else "") + ("d" if "demolished" in tags else "") + (
             "e" if "enterable" in tags else "")
         real = (v[3] or "").split(",")[0].strip()
-        named.append([k, name, round(v[1][0]), round(v[1][1]), categorize(tags), flags, real])
+        named.append([k, name, round(v[1][0]), round(v[1][1]), categorize(tags, name), flags, real])
     named.sort(key=lambda r: int(r[0][1:]))
 
     def lab(lst):
@@ -286,7 +328,7 @@ def main(lm_path, labels_path, out_path):
             "source": "GTA VI Landmarks Data (CC BY 4.0) — https://map.gtadb.org",
             "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
             "via": SRC_COMMIT,
-            "changes": "Recorte de campos, categorías propias; costa y condados derivados por densidad (estimación).",
+            "changes": "Recorte de campos, categorías propias (etiquetas + palabras clave del nombre); costa (teselas Yanis V18), condados y rejilla GPS derivados (estimación).",
             "landmarks": len(named),
             "pointsUsedForCoast": int(len(XY)),
             "latLonFitMedianErrorKm": round(err_km, 1),
@@ -311,4 +353,4 @@ def main(lm_path, labels_path, out_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

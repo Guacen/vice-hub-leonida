@@ -43,7 +43,7 @@ jobs:
       - name: Preparar artefacto (solo archivos públicos)
         run: |
           mkdir -p _site
-          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll js data icons CREDITS.md README.md _site/
+          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll js data icons tiles CREDITS.md README.md _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

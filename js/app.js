@@ -8,6 +8,7 @@
 
   const D = window.LEONIDA_DATA;
   const G = window.LEONIDA_GEO;
+  const T = window.LEONIDA_TILES || null;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -21,6 +22,9 @@
   const COUNTY = new Map(D.counties.map((c) => [c.id, c]));
   const CAT = new Map(D.categories.map((c) => [c.id, c]));
   const countyName = (id) => (COUNTY.get(id) || { name: '—' }).name;
+  const GLY = window.LeonidaMap.GLYPHS;
+  const icon = (glyph, color) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${color || '#fff'}" fill-rule="evenodd" d="${GLY[glyph] || GLY.pin}"/></svg>`;
+  const fmtN = (n) => n.toLocaleString('es-ES');
 
   /* ============================ Persistencia ============================ */
   const KEY = 'vicehub_v2';
@@ -33,11 +37,14 @@
   };
   const sanitizeIds = (list) => new Set((Array.isArray(list) ? list : [])
     .map((id) => (typeof id === 'string' ? LEGACY_IDS[id] || id : null)).filter((id) => id && POI.has(id)));
+  const LM_GIDS = new Set(G.landmarks.map((l) => l[6]));
+  const sanitizeGids = (list) => new Set((Array.isArray(list) ? list : []).filter((g) => typeof g === 'string' && LM_GIDS.has(g)));
 
   const state = {
     tab: 'mapa',
     discovered: new Set(),
-    settings: { style: 'tactical', fog: false, gtadb: true, lmCat: 'all', player: null, splashSeen: false },
+    visited: new Set(), // lugares GTADB marcados como descubiertos (id GTADB)
+    settings: { style: T ? 'illustrated' : 'tactical', fog: false, gtadb: true, lmCat: 'all', labels: true, minimap: false, hintSeen: false, player: null, splashSeen: false },
     minutes: 150, weather: 'Despejado', live: true,
     mapCounty: 'Todos', mapCat: 'Todos',
     radarFilter: 'Todos', checkQuery: '', checkStatus: 'Todos',
@@ -51,6 +58,7 @@
       try {
         const o = JSON.parse(raw);
         state.discovered = sanitizeIds(o.discovered);
+        state.visited = sanitizeGids(o.visited);
         Object.assign(state.settings, o.settings && typeof o.settings === 'object' ? pickSettings(o.settings) : {});
       } catch (e) { /* datos corruptos: se ignoran */ }
     } else {
@@ -60,8 +68,9 @@
   }
   function pickSettings(s) {
     const out = {};
-    if (['tactical', 'satellite', 'radar'].includes(s.style)) out.style = s.style;
+    if (['tactical', 'satellite', 'radar'].includes(s.style) || (s.style === 'illustrated' && T)) out.style = s.style;
     if (typeof s.fog === 'boolean') out.fog = s.fog;
+    ['labels', 'minimap', 'hintSeen'].forEach((k) => { if (typeof s[k] === 'boolean') out[k] = s[k]; });
     if (typeof s.gtadb === 'boolean') out.gtadb = s.gtadb;
     if (typeof s.lmCat === 'string' && (s.lmCat === 'all' || D.gtadbCats[s.lmCat])) out.lmCat = s.lmCat;
     if (typeof s.splashSeen === 'boolean') out.splashSeen = s.splashSeen;
@@ -69,7 +78,7 @@
     return out;
   }
   function save() {
-    store.set(KEY, JSON.stringify({ v: 2, discovered: [...state.discovered], settings: state.settings }));
+    store.set(KEY, JSON.stringify({ v: 2, discovered: [...state.discovered], visited: [...state.visited], settings: state.settings }));
   }
 
   /* =============================== Toast ================================ */
@@ -84,9 +93,16 @@
 
   /* ================================ Mapa ================================ */
   const map = new window.LeonidaMap({
-    canvas: $('map-canvas'), minimap: $('minimap'), geo: G, data: D,
+    canvas: $('map-canvas'), minimap: $('minimap'), geo: G, data: D, tiles: T,
     callbacks: {
-      onSelect: (sel) => (sel ? openSheet(sel) : closeSheet()),
+      onSelect: (sel) => {
+        if (!sel) { closeSheet(); return; }
+        openSheet(sel);
+        // Si el marcador queda bajo la ficha inferior, desplazar la cámara
+        const pl = placeOf(sel), sp = pl && map.worldToScreen(pl.x, pl.y);
+        if (sp && sp.y > map.h * 0.42) map.flyTo(pl.x, pl.y - (map.h * 0.2) / map.tgt.z);
+      },
+      onCluster: (items) => openCluster(items),
       onDoubleTap: (w) => {
         map.setPlayer(w.x, w.y);
         state.settings.player = { x: Math.round(w.x), y: Math.round(w.y) }; save();
@@ -119,6 +135,8 @@
     if (!pl) return;
     state.selected = sel;
     map.select(sel);
+    if (!state.settings.hintSeen) { state.settings.hintSeen = true; save(); $('map-hint').hidden = true; }
+    $('map-wrap').classList.add('sheet-open');
     const card = $('poi-sheet-card');
     const routed = state.routeTarget && state.routeTarget.kind === sel.kind && state.routeTarget.id === sel.id;
     const gpsBtn = `<button class="btn ${routed ? 'btn-ghost' : 'btn-grad'}" data-action="route" data-kind="${sel.kind}" data-id="${esc(sel.id)}">${routed ? '🧭 Ruta activa' : '🧭 Trazar ruta GPS'}</button>`;
@@ -149,6 +167,7 @@
     } else {
       const lm = pl.ref, cat = D.gtadbCats[lm.cat] || D.gtadbCats.otr;
       const parts = lm.name.split(',').map((s) => s.trim());
+      const seen = state.visited.has(lm.gid);
       card.innerHTML = `
         <div class="row-between">
           <div>
@@ -166,7 +185,7 @@
         </div>
         ${lm.real ? `<p class="sheet-desc">🌎 Inspirado en (mundo real, según GTADB): <strong>${esc(lm.real)}</strong></p>` : ''}
         <p class="fine">Fuente: GTA VI Landmarks Data · ${esc(lm.gid)} · CC BY 4.0 (map.gtadb.org)</p>
-        <div class="btn-row">${gpsBtn}</div>`;
+        <div class="btn-row">${gpsBtn}<button class="btn btn-ghost ${seen ? 'is-on' : 'cyan'}" data-action="toggle-visited" data-id="${esc(lm.gid)}">${seen ? '✓ Descubierto' : 'Marcar descubierto'}</button></div>`;
     }
     $('poi-sheet').hidden = false;
   }
@@ -174,6 +193,24 @@
     state.selected = null;
     map.select(null);
     $('poi-sheet').hidden = true;
+    $('map-wrap').classList.remove('sheet-open');
+  }
+
+  // Clúster al zoom máximo: lista para elegir
+  function openCluster(items) {
+    const rows = items.slice(0, 60).map((sel) => {
+      const pl = placeOf(sel);
+      if (!pl) return '';
+      const st = sel.kind === 'poi' ? CAT.get(pl.ref.category) : (D.gtadbCats[pl.ref.cat] || D.gtadbCats.otr);
+      const meta = sel.kind === 'poi' ? `${pl.ref.category} · ${countyName(pl.ref.county)}` : `${st.label} · ${pl.ref.name.split(',').slice(1).join(',').trim() || 'Leonida'}`;
+      return `<li><button data-action="goto" data-kind="${sel.kind}" data-id="${esc(sel.id)}"><span class="sw" data-c="${esc(st.color)}">${icon(st.glyph)}</span><span><span class="nm">${esc(pl.name)}</span><span class="meta">${esc(meta)}</span></span></button></li>`;
+    }).join('');
+    $('cluster-card').innerHTML = `<div class="row-between"><div><span class="kicker cyan">Mismo punto del mapa</span><h3 class="display h2">${items.length} lugares</h3></div><button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button></div><ul class="cluster-list">${rows}</ul>`;
+    paintSwatches($('cluster-card'));
+    openModal('cluster-modal');
+  }
+  function paintSwatches(root) {
+    root.querySelectorAll('.sw[data-c]').forEach((el) => { el.style.background = el.dataset.c; });
   }
 
   function traceRoute(target, silent) {
@@ -219,24 +256,34 @@
 
   /* ---------------------------- Barras de filtros ---------------------------- */
   function buildMapBars() {
-    $('county-bar').innerHTML = [`<button class="chip" data-action="county" data-county="Todos">Leonida (5 condados)</button>`]
-      .concat(D.counties.map((c) => `<button class="chip" data-action="county" data-county="${c.id}"><span class="sw" data-c="${c.color}"></span>${esc(c.emoji)} ${esc(c.name)}</button>`)).join('');
-    const opts = Object.entries(D.gtadbCats).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
-    $('cat-bar').innerHTML = [`<button class="chip chip-cat" data-action="cat" data-cat="Todos">Todos (${D.pois.length})</button>`]
-      .concat(D.categories.map((c) => `<button class="chip chip-cat" data-action="cat" data-cat="${c.id}">${esc(c.icon)} ${esc(c.id)}</button>`),
-        [`<button id="btn-gtadb" class="chip chip-cat" data-action="toggle-gtadb" aria-pressed="true" title="Capa abierta GTADB (CC BY 4.0)">📍 GTADB ${G.landmarks.length}</button>`,
-          `<label class="chip"><span class="visually-hidden">Categoría GTADB</span><select id="lm-cat" class="chip-select"><option value="all">Todas</option>${opts}</select></label>`]).join('');
+    $('county-bar').innerHTML = [`<button class="chip" data-action="county" data-county="Todos">Toda Leonida</button>`]
+      .concat(D.counties.map((c) => `<button class="chip" data-action="county" data-county="${c.id}"><span class="sw" data-c="${c.color}"></span>${esc(c.name)}</button>`)).join('');
+    $('cat-bar').innerHTML = [`<button class="chip" data-action="cat" data-cat="Todos">Todos <span class="n">${D.pois.length}</span></button>`]
+      .concat(D.categories.map((c) => `<button class="chip" data-action="cat" data-cat="${c.id}"><span class="ico sw" data-c="${c.color}">${icon(c.glyph)}</span>${esc(c.id)} <span class="n">${D.pois.filter((p) => p.category === c.id).length}</span></button>`)).join('');
+    const counts = {};
+    map.landmarks.forEach((l) => { counts[l.cat] = (counts[l.cat] || 0) + 1; });
+    $('lm-bar').innerHTML = [`<button class="chip" data-action="lm-cat" data-cat="all">Todas <span class="n">${fmtN(map.landmarks.length)}</span></button>`]
+      .concat(Object.entries(D.gtadbCats).filter(([k]) => counts[k]).sort((a, b) => counts[b[0]] - counts[a[0]])
+        .map(([k, v]) => `<button class="chip" data-action="lm-cat" data-cat="${k}"><span class="ico sw" data-c="${v.color}">${icon(v.glyph)}</span>${esc(v.label)} <span class="n">${counts[k]}</span></button>`)).join('');
+    $('gtadb-kicker').textContent = `Lugares GTADB (${fmtN(map.landmarks.length)})`;
     // Los colores de muestra usan style inline: se aplican vía CSSOM para respetar la CSP
-    document.querySelectorAll('#county-bar .sw').forEach((el) => { el.style.background = el.dataset.c; });
+    paintSwatches($('filter-modal'));
   }
+  function setPressed(id, on) { const el = $(id); el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', String(on)); }
   function applyMapFilters() {
     document.querySelectorAll('[data-action="county"]').forEach((b) => b.classList.toggle('is-on', b.dataset.county === state.mapCounty));
     document.querySelectorAll('[data-action="cat"]').forEach((b) => b.classList.toggle('is-on', b.dataset.cat === state.mapCat));
-    const g = $('btn-gtadb');
-    g.classList.toggle('is-on', state.settings.gtadb); g.setAttribute('aria-pressed', String(state.settings.gtadb));
-    $('lm-cat').value = state.settings.lmCat;
-    $('lm-cat').disabled = !state.settings.gtadb;
+    document.querySelectorAll('[data-action="lm-cat"]').forEach((b) => b.classList.toggle('is-on', b.dataset.cat === state.settings.lmCat));
+    $('btn-gtadb').setAttribute('aria-checked', String(state.settings.gtadb));
+    $('lm-bar').classList.toggle('is-off', !state.settings.gtadb);
     map.setFilters({ county: state.mapCounty, category: state.mapCat, gtadb: state.settings.gtadb, lmCat: state.settings.lmCat });
+    const custom = state.mapCounty !== 'Todos' || state.mapCat !== 'Todos' || !state.settings.gtadb || state.settings.lmCat !== 'all';
+    $('filter-badge').hidden = !custom;
+    updateProgress();
+  }
+  function updateProgress() {
+    const m = map.markers();
+    $('progress-text').textContent = `${fmtN(m.done)} de ${fmtN(m.total)} descubrimientos`;
   }
   function setSegment(selector, attr, value) {
     document.querySelectorAll(selector).forEach((b) => {
@@ -248,15 +295,19 @@
   function applyMapStyle() {
     setSegment('[data-action="map-style"]', 'style', state.settings.style);
     map.setStyle(state.settings.style);
-    $('btn-fog').classList.toggle('is-on', state.settings.fog);
-    $('btn-fog').setAttribute('aria-pressed', String(state.settings.fog));
+    setPressed('btn-fog', state.settings.fog);
     map.setFog(state.settings.fog);
+    $('btn-labels').setAttribute('aria-pressed', String(state.settings.labels));
+    map.setLabels(state.settings.labels);
+    setPressed('btn-minimap', state.settings.minimap);
+    $('minimap').hidden = !state.settings.minimap;
+    $('map-info-label').textContent = state.settings.style === 'illustrated' ? 'Yanis V18 · GTADB' : state.settings.style === 'radar' ? 'Radar · GTADB' : state.settings.style === 'satellite' ? 'Noche · GTADB' : 'Táctico · GTADB';
   }
 
   /* ------------------------------- Búsqueda ------------------------------- */
   const searchIndex = [];
-  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: `${p.category} · ${countyName(p.county)}`, color: CAT.get(p.category).color, hay: norm(`${p.title} ${p.district} ${p.desc} ${p.category}`), boost: 2 }));
-  map.landmarks.forEach((lm) => searchIndex.push({ sel: { kind: 'lm', id: lm.i }, name: lm.name.split(',')[0], meta: `${(D.gtadbCats[lm.cat] || D.gtadbCats.otr).label} · ${lm.name.split(',').slice(1).join(',').trim() || 'Leonida'}`, color: (D.gtadbCats[lm.cat] || D.gtadbCats.otr).color, hay: norm(`${lm.name} ${lm.real}`), boost: lm.flags.includes('u') ? 0 : 1 }));
+  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: `${p.category} · ${countyName(p.county)}`, color: CAT.get(p.category).color, glyph: CAT.get(p.category).glyph, hay: norm(`${p.title} ${p.district} ${p.desc} ${p.category}`), boost: 2 }));
+  map.landmarks.forEach((lm) => searchIndex.push({ sel: { kind: 'lm', id: lm.i }, name: lm.name.split(',')[0], meta: `${(D.gtadbCats[lm.cat] || D.gtadbCats.otr).label} · ${lm.name.split(',').slice(1).join(',').trim() || 'Leonida'}`, color: (D.gtadbCats[lm.cat] || D.gtadbCats.otr).color, glyph: (D.gtadbCats[lm.cat] || D.gtadbCats.otr).glyph, hay: norm(`${lm.name} ${lm.real}`), boost: lm.flags.includes('u') ? 0 : 1 }));
   const areaIndex = G.labels.districts.concat(G.labels.cities, G.labels.regions).filter((v, i, a) => a.findIndex((w) => w[0] === v[0]) === i)
     .map(([name, x, y]) => ({ area: true, name, x, y, hay: norm(name) }));
 
@@ -265,6 +316,8 @@
     const list = $('search-results');
     const nq = norm(q.trim());
     map.setFilters({ query: q });
+    updateProgress();
+    $('btn-search-clear').hidden = !q;
     if (nq.length < 2) { list.hidden = true; list.innerHTML = ''; return; }
     const terms = nq.split(/\s+/);
     const score = (it) => {
@@ -273,10 +326,10 @@
     };
     const areas = areaIndex.filter((a) => a.hay.includes(nq)).slice(0, 3);
     const hits = searchIndex.map((it) => [score(it), it]).filter((s) => s[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 25).map((s) => s[1]);
-    if (!areas.length && !hits.length) { list.innerHTML = '<li class="fine no-res">Sin resultados</li>'; list.hidden = false; return; }
-    list.innerHTML = areas.map((a) => `<li><button data-action="goto-area" data-x="${a.x}" data-y="${a.y}" role="option"><span class="sw" data-c="#f8fafc"></span><span><span class="nm">${esc(a.name)}</span><span class="meta">Zona · centroide GTADB</span></span></button></li>`).join('')
-      + hits.map((h) => `<li><button data-action="goto" data-kind="${h.sel.kind}" data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}"></span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
-    list.querySelectorAll('.sw').forEach((el) => { el.style.background = el.dataset.c; });
+    if (!areas.length && !hits.length) { list.innerHTML = '<li class="no-res">Sin resultados</li>'; list.hidden = false; return; }
+    list.innerHTML = areas.map((a) => `<li><button data-action="goto-area" data-x="${a.x}" data-y="${a.y}" role="option"><span class="sw" data-c="#0f172a">${icon('pin')}</span><span><span class="nm">${esc(a.name)}</span><span class="meta">Zona · centroide GTADB</span></span></button></li>`).join('')
+      + hits.map((h) => `<li><button data-action="goto" data-kind="${h.sel.kind}" data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}">${icon(h.glyph)}</span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
+    paintSwatches(list);
     list.hidden = false;
   }
 
@@ -295,6 +348,9 @@
     $('hud-clock').textContent = c.t24;
     $('hud-weather-emoji').textContent = state.weather === 'Niebla' ? '🌫️' : state.weather === 'Tormenta' ? '⛈️' : (c.dec >= 20 || c.dec < 6 ? '🌙' : '☀️');
     $('hud-active').textContent = `${active.length} activo${active.length === 1 ? '' : 's'}`;
+    $('map-clock').textContent = c.t24;
+    $('map-weather-emoji').textContent = $('hud-weather-emoji').textContent;
+    $('map-active').textContent = $('hud-active').textContent;
     $('clock-detail').textContent = `${c.t12} · ${state.weather}`;
     if (document.activeElement !== $('time-slider')) $('time-slider').value = Math.floor(state.minutes) % 1440;
     const el = $('active-list');
@@ -411,7 +467,7 @@
     save(); syncAll();
   }
   function exportJson() {
-    const payload = { app: 'Vice Hub — Guía independiente de GTA VI', format: 'vicehub-progress', v: 2, exportedAt: new Date().toISOString(), discoveredIds: [...state.discovered] };
+    const payload = { app: 'Vice Hub — Guía independiente de GTA VI', format: 'vicehub-progress', v: 2, exportedAt: new Date().toISOString(), discoveredIds: [...state.discovered], visitedGtadbIds: [...state.visited] };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = `vicehub-leonida-${new Date().toISOString().slice(0, 10)}.json`;
@@ -429,6 +485,7 @@
         const list = Array.isArray(parsed) ? parsed : parsed && parsed.discoveredIds;
         if (!Array.isArray(list)) throw new Error('formato');
         state.discovered = sanitizeIds(list);
+        if (parsed && Array.isArray(parsed.visitedGtadbIds)) state.visited = sanitizeGids(parsed.visitedGtadbIds);
         save(); syncAll();
         toast(`Progreso importado (${state.discovered.size}/${D.pois.length})`);
       } catch (e) { toast('JSON no válido'); }
@@ -495,6 +552,7 @@
   function switchTab(tab) {
     if (!['mapa', 'radar', 'checklist', 'base'].includes(tab)) return;
     state.tab = tab;
+    document.body.classList.toggle('on-map', tab === 'mapa');
     ['mapa', 'radar', 'checklist', 'base'].forEach((t) => { $('tab-' + t).hidden = t !== tab; });
     document.querySelectorAll('.tab-btn').forEach((b) => {
       const on = b.dataset.tab === tab;
@@ -512,12 +570,22 @@
     const f = $(id).querySelector('button');
     if (f) f.focus({ preventScroll: true });
   }
+  const MODALS = ['reel-modal', 'compare-modal', 'reset-modal', 'filter-modal', 'info-modal', 'cluster-modal'];
   function closeModals() {
-    ['reel-modal', 'compare-modal', 'reset-modal'].forEach((id) => { $(id).hidden = true; });
+    MODALS.forEach((id) => { $(id).hidden = true; });
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  function toggleVisited(gid) {
+    if (!LM_GIDS.has(gid)) return;
+    if (state.visited.has(gid)) { state.visited.delete(gid); toast('Marcado como pendiente'); }
+    else { state.visited.add(gid); toast('✓ Lugar descubierto'); }
+    save(); map.setVisited(state.visited); updateProgress();
+    if (state.selected) openSheet(state.selected);
   }
   function syncAll() {
     map.setDiscovered(state.discovered);
+    map.setVisited(state.visited);
+    updateProgress();
     renderClock(); renderRadar(); renderChecklist(); renderBase();
     if (state.selected) openSheet(state.selected);
   }
@@ -534,7 +602,8 @@
       case 'tab': switchTab(t.dataset.tab); break;
       case 'close-splash': $('splash').hidden = true; state.settings.splashSeen = true; save(); break;
       case 'toggle-weather': {
-        const d = $('weather-drawer'); d.hidden = !d.hidden; $('btn-weather').setAttribute('aria-expanded', String(!d.hidden)); break;
+        const d = $('weather-drawer'); d.hidden = !d.hidden;
+        ['btn-weather', 'btn-map-clock'].forEach((b) => $(b).setAttribute('aria-expanded', String(!d.hidden))); break;
       }
       case 'toggle-live':
         state.live = !state.live;
@@ -548,6 +617,18 @@
         state.settings.fog = !state.settings.fog; save(); applyMapStyle();
         toast(state.settings.fog ? '🌫️ Niebla de guerra: descubre lugares para revelar el mapa' : 'Niebla desactivada'); break;
       case 'toggle-gtadb': state.settings.gtadb = !state.settings.gtadb; save(); applyMapFilters(); break;
+      case 'lm-cat': state.settings.lmCat = t.dataset.cat; state.settings.gtadb = true; save(); applyMapFilters(); break;
+      case 'toggle-labels':
+        state.settings.labels = !state.settings.labels; save(); applyMapStyle();
+        toast(state.settings.labels ? '🏷️ Nombres de lugares visibles' : 'Nombres de lugares ocultos'); break;
+      case 'toggle-minimap': state.settings.minimap = !state.settings.minimap; save(); applyMapStyle(); break;
+      case 'open-filters': $('search-results').hidden = true; openModal('filter-modal'); break;
+      case 'map-info': openModal('info-modal'); break;
+      case 'reset-filters':
+        state.mapCounty = 'Todos'; state.mapCat = 'Todos'; state.settings.gtadb = true; state.settings.lmCat = 'all'; save();
+        applyMapFilters(); map.fitAll(); toast('Filtros restablecidos'); break;
+      case 'clear-search': $('map-search').value = ''; runSearch(''); $('map-search').focus(); break;
+      case 'toggle-visited': toggleVisited(id); break;
       case 'county': {
         state.mapCounty = t.dataset.county; applyMapFilters();
         const c = COUNTY.get(state.mapCounty);
@@ -567,35 +648,36 @@
       case 'goto': {
         closeModals();
         $('search-results').hidden = true;
-        if (t.closest('#search-results')) { $('map-search').value = ''; map.setFilters({ query: '' }); $('map-search').blur(); }
+        if (t.closest('#search-results')) { $('map-search').value = ''; runSearch(''); $('map-search').blur(); }
         const sel = { kind: t.dataset.kind, id: t.dataset.kind === 'lm' ? +id : id };
         jumpTo(sel, sel.kind === 'lm' ? 0.6 : 0.45, t.dataset.route === '1');
         break;
       }
-      case 'goto-area': $('search-results').hidden = true; $('map-search').value = ''; map.setFilters({ query: '' }); map.flyTo(+t.dataset.x, +t.dataset.y, 0.3); break;
+      case 'goto-area': $('search-results').hidden = true; $('map-search').value = ''; runSearch(''); map.flyTo(+t.dataset.x, +t.dataset.y, 0.3); break;
       case 'radar-filter': state.radarFilter = t.dataset.f; renderRadar(); break;
       case 'check-status': state.checkStatus = t.dataset.status; setSegment('[data-action="check-status"]', 'status', state.checkStatus); renderChecklist(); break;
       case 'export': exportJson(); break;
       case 'ask-reset': openModal('reset-modal'); break;
-      case 'do-reset': state.discovered.clear(); save(); syncAll(); closeModals(); toast('Progreso reiniciado al 0%'); break;
+      case 'do-reset': state.discovered.clear(); state.visited.clear(); save(); syncAll(); closeModals(); toast('Progreso reiniciado al 0%'); break;
       case 'close-modal': closeModals(); break;
       case 'base-cat': state.baseCat = t.dataset.cat; state.compare = []; renderBase(); break;
       case 'compare': toggleCompare(id); break;
       case 'open-compare': openCompare(); break;
       case 'lm-cat-go':
-        state.settings.lmCat = t.dataset.cat; state.settings.gtadb = true; save(); applyMapFilters(); switchTab('mapa');
+        state.settings.lmCat = t.dataset.cat; state.settings.gtadb = true; save(); applyMapFilters(); switchTab('mapa'); map.fitAll();
         toast(`Capa GTADB: ${D.gtadbCats[t.dataset.cat].label}`); break;
       default: break;
     }
   });
 
-  ['reel-modal', 'compare-modal', 'reset-modal'].forEach((id) => {
+  MODALS.forEach((id) => {
     $(id).addEventListener('click', (e) => { if (e.target.id === id) closeModals(); });
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('search-results').hidden) { $('search-results').hidden = true; return; }
     closeModals(); closeSheet(); $('weather-drawer').hidden = true;
+    ['btn-weather', 'btn-map-clock'].forEach((b) => $(b).setAttribute('aria-expanded', 'false'));
   });
 
   $('time-slider').addEventListener('input', (e) => { state.minutes = +e.target.value; renderClock(); renderRadar(); });
@@ -606,9 +688,6 @@
   });
   $('check-search').addEventListener('input', (e) => { state.checkQuery = e.target.value; renderChecklist(); });
   $('import-file').addEventListener('change', (e) => { importJson(e.target.files && e.target.files[0]); e.target.value = ''; });
-  document.addEventListener('change', (e) => {
-    if (e.target.id === 'lm-cat') { state.settings.lmCat = e.target.value; save(); applyMapFilters(); }
-  });
 
   /* ================================ Inicio ================================ */
   load();
@@ -617,6 +696,10 @@
   buildMapBars(); buildRadarFilters();
   if (state.settings.player) map.setPlayer(state.settings.player.x, state.settings.player.y);
   applyMapStyle(); applyMapFilters();
+  map.preloadTiles(2);
+  $('map-hint').hidden = state.settings.hintSeen;
+  $('info-lm-count').textContent = fmtN(map.landmarks.length);
+  document.body.classList.add('on-map');
   updateCoords(map.player.x, map.player.y);
   syncAll();
   if (!state.settings.splashSeen) { $('splash').hidden = false; }

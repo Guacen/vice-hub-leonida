@@ -4,7 +4,9 @@
  * - Coordenadas de juego GTADB: x → este, y → norte (1 unidad ≈ 1 m, aprox.).
  * - Renderizado bajo demanda (solo redibuja cuando algo cambia) para ahorrar batería.
  * - Pan con inercia, pinch-zoom anclado al punto focal, rueda anclada al cursor.
- * - Estilos: táctico, satélite nocturno, radar; capa de niebla de guerra.
+ * - Estilos: ilustrado (teselas Yanis V18 · GTADB, CC BY 4.0), táctico, satélite nocturno,
+ *   radar; capa de niebla de guerra.
+ * - Marcadores con icono por categoría y agrupación (clústeres con anillo de categorías).
  * - GPS: A* (8 vecinos) sobre la rejilla terrestre derivada + suavizado por línea de visión.
  * Sin dependencias externas.
  */
@@ -13,24 +15,51 @@
 
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   const STYLES = {
+    illustrated: {
+      tiles: true, ui: 'light', ocean: ['#349fbc', '#349fbc'], label: '#0f172a', sub: 'rgba(15,23,42,0.7)',
+      mini: { ocean: '#349fbc', land: '#cfe3a0', edge: 'rgba(255,255,255,0.9)' }
+    },
     tactical: {
-      ocean: ['#070417', '#0b0a2a'], grid: 'rgba(34,211,238,0.07)', land: '#17123a', landEdge: 'rgba(34,211,238,0.55)',
+      ui: 'dark', ocean: ['#070417', '#0b0a2a'], grid: 'rgba(34,211,238,0.07)', land: '#17123a', landEdge: 'rgba(34,211,238,0.55)',
       coastGlow: 'rgba(34,211,238,0.35)', countyAlpha: 0.2, countyEdge: 0.55, label: '#f8fafc', sub: 'rgba(226,232,240,0.7)',
-      dot: 0.9, lights: false
+      lights: false, mini: { ocean: '#070417', land: '#1d1745', edge: 'rgba(34,211,238,0.8)' }
     },
     satellite: {
-      ocean: ['#03101f', '#06203a'], grid: 'rgba(56,189,248,0.05)', land: '#0f1d17', landEdge: 'rgba(45,212,191,0.4)',
+      ui: 'dark', ocean: ['#03101f', '#06203a'], grid: 'rgba(56,189,248,0.05)', land: '#0f1d17', landEdge: 'rgba(45,212,191,0.4)',
       coastGlow: 'rgba(45,212,191,0.28)', countyAlpha: 0.08, countyEdge: 0.25, label: '#fef3c7', sub: 'rgba(254,243,199,0.65)',
-      dot: 0.6, lights: true
+      lights: true, mini: { ocean: '#03101f', land: '#0f1d17', edge: 'rgba(45,212,191,0.6)' }
     },
     radar: {
-      ocean: ['#010806', '#02110c'], grid: 'rgba(52,211,153,0.10)', land: 'rgba(16,185,129,0.06)', landEdge: 'rgba(52,211,153,0.9)',
+      ui: 'dark', ocean: ['#010806', '#02110c'], grid: 'rgba(52,211,153,0.10)', land: 'rgba(16,185,129,0.06)', landEdge: 'rgba(52,211,153,0.9)',
       coastGlow: 'rgba(52,211,153,0.45)', countyAlpha: 0.0, countyEdge: 0.7, label: '#a7f3d0', sub: 'rgba(167,243,208,0.65)',
-      dot: 1, lights: false, radar: true
+      lights: false, radar: true, mini: { ocean: '#010806', land: '#052e1f', edge: 'rgba(52,211,153,0.8)' }
     }
   };
+
+  // Iconos propios (24×24, relleno evenodd) para marcadores y leyendas
+  const GLYPHS = {
+    sparkle: 'M12 2.5l2.3 6.4 6.7 2.6-6.7 2.6L12 20.5l-2.3-6.4L3 11.5l6.7-2.6z',
+    diamond: 'M7.2 4h9.6l4.2 5.2L12 20.5 3 9.2zM9 9.4l3 6.6 3-6.6z',
+    key: 'M7 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11.4 10.6H21v2.8h-1.7V16h-2.6v-2.6h-5.3z',
+    flag: 'M5.8 3H8v18H5.8zM9.2 4H19l-2.6 4 2.6 4H9.2z',
+    car: 'M4 11.5l1.8-4.9a2 2 0 0 1 1.9-1.3h8.6a2 2 0 0 1 1.9 1.3l1.8 4.9a2 2 0 0 1 1.5 1.9V18h-2v1.5a1 1 0 0 1-1 1h-1.6a1 1 0 0 1-1-1V18H8.1v1.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V18h-2v-4.6A2 2 0 0 1 4 11.5zm2.4-.3h11.2l-1.2-3.6H7.6zM6.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+    target: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2.6a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8zM12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z',
+    plane: 'M21 15.5v-2l-7.5-4.7V4a1.5 1.5 0 0 0-3 0v4.8L3 13.5v2l7.5-2.3v4.6l-2 1.5V21l3.5-1 3.5 1v-1.7l-2-1.5v-4.6z',
+    plus: 'M9.8 4h4.4v5.8H20v4.4h-5.8V20H9.8v-5.8H4V9.8h5.8z',
+    star: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z',
+    food: 'M5.5 3h1.6v5.2h1.1V3h1.6v5.2H11V3h1.6v6.4a2.6 2.6 0 0 1-2 2.5V21H8v-9.1a2.6 2.6 0 0 1-2.5-2.5zM16 3c1.9.6 3.2 2.6 3.2 5.6v4.2h-1.8V21H15V3z',
+    cash: 'M13.3 3v1.9c1.9.3 3.3 1.4 3.6 3.3h-2.6c-.2-.8-.9-1.3-2.1-1.3-1.3 0-2 .5-2 1.3 0 .9.9 1.2 2.6 1.6 2.6.6 4.4 1.4 4.4 3.9 0 2-1.5 3.3-3.9 3.6V19h-2.1v-1.7c-2.3-.3-3.8-1.6-4-3.7h2.7c.2 1 1 1.6 2.4 1.6 1.4 0 2.2-.5 2.2-1.4 0-.9-.8-1.2-2.8-1.7-2.4-.5-4.2-1.4-4.2-3.7 0-1.9 1.4-3.2 3.7-3.5V3z',
+    bed: 'M3 6h2.4v6.2H11V8.4h6.6a3.4 3.4 0 0 1 3.4 3.4V18h-2.4v-2.4H5.4V18H3zM8 8.2a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8z',
+    house: 'M12 3.2l9 7.6h-2.6V20h-4.6v-5.6h-3.6V20H5.6v-9.2H3z',
+    factory: 'M3 20.5V10.2l5 3V10.2l5 3V10.2l5 3V3.5h3v17zM6 16.5v2h2.5v-2zm5 0v2h2.5v-2zm5 0v2h2.5v-2z',
+    pin: 'M12 2.5a6.8 6.8 0 0 1 6.8 6.8c0 4.9-6.8 12.2-6.8 12.2S5.2 14.2 5.2 9.3A6.8 6.8 0 0 1 12 2.5zm0 4.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
+    check: 'M9.5 16.2L5.3 12l-1.8 1.8 6 6 11-11-1.8-1.8z'
+  };
+  const GLYPH_PATHS = {};
+  const glyphPath = (name) => GLYPH_PATHS[name] || (GLYPH_PATHS[name] = new Path2D(GLYPHS[name] || GLYPHS.pin));
 
   function decodeB64(b64) {
     const bin = atob(b64);
@@ -89,6 +118,7 @@
       this.mctx = this.mini ? this.mini.getContext('2d') : null;
       this.geo = opts.geo;
       this.data = opts.data;
+      this.tiles = opts.tiles || null;
       this.cb = opts.callbacks || {};
 
       this.b = this.geo.bounds;
@@ -96,10 +126,15 @@
       this.cam = { x: -3300, y: 300, z: 0.05 };
       this.tgt = { x: -3300, y: 300, z: 0.05 };
       this.vel = { x: 0, y: 0 };
-      this.style = 'tactical';
+      this.style = this.tiles ? 'illustrated' : 'tactical';
       this.fog = false;
-      this.filters = { county: 'Todos', category: 'Todos', gtadb: true, query: '' };
+      this.labels = true;
+      this.filters = { county: 'Todos', category: 'Todos', gtadb: true, lmCat: 'all', query: '' };
       this.discovered = new Set();
+      this.visited = new Set();
+      this._mk = null; // caché de marcadores filtrados
+      this.tileCache = new Map();
+      this.frameNo = 0;
       this.selected = null; // { kind, id }
       this.player = { x: -700, y: 120 }; // Downtown, Vice City
       this.route = null; // { pts: [[x,y],...], km, name }
@@ -153,6 +188,22 @@
       this.regionLabels = g.labels.regions.filter((r) => !countyNames.has(r[0]) && r[0] !== 'Leonida');
       this.cityLabels = g.labels.cities;
       this.districtLabels = g.labels.districts.filter((d) => !countyNames.has(d[0]));
+
+      // Estilo visual de cada categoría (color + icono)
+      this.poiStyle = {};
+      this.data.categories.forEach((c) => { this.poiStyle[c.id] = { color: c.color, glyph: c.glyph || 'pin' }; });
+      this.lmStyle = {};
+      Object.entries(this.data.gtadbCats).forEach(([k, v]) => { this.lmStyle[k] = { color: v.color, glyph: v.glyph || 'pin' }; });
+
+      // Índice de teselas disponibles (las de océano uniforme no existen)
+      if (this.tiles) {
+        this.tileBits = {};
+        Object.entries(this.tiles.levels).forEach(([z, L]) => {
+          this.tileBits[z] = { ...L, bits: decodeB64(L.bits) };
+        });
+        STYLES.illustrated.ocean = [this.tiles.ocean, this.tiles.ocean];
+        STYLES.illustrated.mini.ocean = this.tiles.ocean;
+      }
     }
 
     /* ------------------------------ Utilidades ------------------------------ */
@@ -185,10 +236,16 @@
     }
 
     /* --------------------------------- API ---------------------------------- */
-    setStyle(s) { if (STYLES[s]) { this.style = s; this._miniBase = null; this.invalidate(); } }
+    setStyle(s) {
+      if (!STYLES[s] || (STYLES[s].tiles && !this.tiles)) return;
+      this.style = s; this._miniBase = null; this.invalidate();
+    }
+    get isLight() { return STYLES[this.style].ui === 'light'; }
     setFog(on) { this.fog = !!on; this.invalidate(); }
-    setFilters(f) { Object.assign(this.filters, f); this.invalidate(); }
-    setDiscovered(set) { this.discovered = new Set(set); this.invalidate(); }
+    setLabels(on) { this.labels = !!on; this.invalidate(); }
+    setFilters(f) { Object.assign(this.filters, f); this._mk = null; this.invalidate(); }
+    setDiscovered(set) { this.discovered = new Set(set); this._mk = null; this.invalidate(); }
+    setVisited(set) { this.visited = new Set(set); this._mk = null; this.invalidate(); }
     select(sel) { this.selected = sel; this.invalidate(); }
     flyTo(x, y, z) {
       this.tgt.x = x; this.tgt.y = y; if (z) this.tgt.z = z;
@@ -222,6 +279,27 @@
         if (q && !(`${p.title} ${p.district} ${p.desc}`.toLowerCase().includes(q))) return false;
         return true;
       });
+    }
+
+    /** Marcadores visibles con los filtros actuales (secretos + capa GTADB). */
+    markers() {
+      if (this._mk) return this._mk;
+      const f = this.filters, q = norm(f.query.trim());
+      const pois = [], lms = [];
+      for (const p of this.visiblePois()) {
+        const st = this.poiStyle[p.category] || { color: '#ec4899', glyph: 'pin' };
+        pois.push({ kind: 'poi', id: p.id, x: p.x, y: p.y, color: st.color, glyph: st.glyph, cat: p.category, name: p.title, done: this.discovered.has(p.id) });
+      }
+      if (f.gtadb) {
+        for (const lm of this.landmarks) {
+          if (!this._lmVisible(lm)) continue;
+          if (q.length >= 2 && !norm(lm.name + ' ' + lm.real).includes(q)) continue;
+          const st = this.lmStyle[lm.cat] || this.lmStyle.otr;
+          lms.push({ kind: 'lm', id: lm.i, x: lm.x, y: lm.y, color: st.color, glyph: st.glyph, cat: lm.cat, name: lm.name.split(',')[0], done: this.visited.has(lm.gid), gone: lm.flags.includes('d') });
+        }
+      }
+      this._mk = { pois, lms, total: pois.length + lms.length, done: pois.filter((m) => m.done).length + lms.filter((m) => m.done).length };
+      return this._mk;
     }
 
     /* ------------------------------ GPS / A* -------------------------------- */
@@ -449,8 +527,22 @@
         const d = Math.hypot(sx - h.x, sy - h.y);
         if (d <= h.r && d < bd) { bd = d; best = h; }
       }
+      if (best && best.sel.kind === 'cluster') { this.openCluster(best.sel); return; }
       if (best) { if (this.cb.onSelect) this.cb.onSelect(best.sel); return; }
       if (this.cb.onSelect) this.cb.onSelect(null);
+    }
+
+    /** Toque en un clúster: acercar hasta separarlo o, al zoom máximo, listar su contenido. */
+    openCluster(c) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const it of c.items) { x0 = Math.min(x0, it.x); x1 = Math.max(x1, it.x); y0 = Math.min(y0, it.y); y1 = Math.max(y1, it.y); }
+      const span = Math.max(x1 - x0, y1 - y0);
+      if (this.tgt.z >= 0.8 || span < 4) {
+        if (this.cb.onCluster) this.cb.onCluster(c.items.map((it) => ({ kind: it.kind, id: it.id })));
+        return;
+      }
+      const fit = Math.min(this.w / Math.max(1, x1 - x0), this.h / Math.max(1, y1 - y0)) * 0.55;
+      this.flyTo((x0 + x1) / 2, (y0 + y1) / 2, clamp(Math.max(this.tgt.z * 2, fit), this.zMin, 0.9));
     }
 
     _resize() {
@@ -496,6 +588,7 @@
       const animating = this.route || this.selected || STYLES[this.style].radar || now < this.animUntil;
       if (!this.dirty && !animating) return;
       this.dirty = false;
+      this.frameNo++;
       this._draw(now);
       this._drawMini();
       if (this.cb.onFrame) this.cb.onFrame();
@@ -514,35 +607,40 @@
       const og = ctx.createLinearGradient(0, 0, 0, H);
       og.addColorStop(0, S.ocean[0]); og.addColorStop(1, S.ocean[1]);
       ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
-
-      // Retícula náutica alineada al mundo (cada 1000 u)
-      const step = z > 0.25 ? 250 : 1000;
       const tl = this.screenToWorld(0, 0), br = this.screenToWorld(W, H);
-      ctx.strokeStyle = S.grid; ctx.lineWidth = 1; ctx.beginPath();
-      for (let x = Math.ceil(tl.x / step) * step; x < br.x; x += step) { const s = this.worldToScreen(x, 0).x; ctx.moveTo(s | 0, 0); ctx.lineTo(s | 0, H); }
-      for (let y = Math.floor(tl.y / step) * step; y > br.y; y -= step) { const s = this.worldToScreen(0, y).y; ctx.moveTo(0, s | 0); ctx.lineTo(W, s | 0); }
-      ctx.stroke();
 
-      // Tierra + condados (Path2D en coordenadas de mundo)
-      this._worldTransform(ctx);
-      ctx.save();
-      ctx.shadowColor = S.coastGlow; ctx.shadowBlur = 14 * d;
-      ctx.fillStyle = S.land; ctx.fill(this.landPath);
-      ctx.restore();
-      this._worldTransform(ctx);
-      for (const cp of this.countyPaths) {
-        const meta = this.countyMeta[cp.id];
-        const dim = this.filters.county !== 'Todos' && this.filters.county !== cp.id;
-        if (S.countyAlpha > 0) {
-          ctx.globalAlpha = dim ? S.countyAlpha * 0.25 : S.countyAlpha * (this.filters.county === cp.id ? 1.8 : 1);
-          ctx.fillStyle = meta.color; ctx.fill(cp.path);
+      if (S.tiles) {
+        // Capa base ilustrada (teselas)
+        this._drawTiles(ctx);
+      } else {
+        // Retícula náutica alineada al mundo (cada 1000 u)
+        const step = z > 0.25 ? 250 : 1000;
+        ctx.strokeStyle = S.grid; ctx.lineWidth = 1; ctx.beginPath();
+        for (let x = Math.ceil(tl.x / step) * step; x < br.x; x += step) { const s = this.worldToScreen(x, 0).x; ctx.moveTo(s | 0, 0); ctx.lineTo(s | 0, H); }
+        for (let y = Math.floor(tl.y / step) * step; y > br.y; y -= step) { const s = this.worldToScreen(0, y).y; ctx.moveTo(0, s | 0); ctx.lineTo(W, s | 0); }
+        ctx.stroke();
+
+        // Tierra + condados (Path2D en coordenadas de mundo)
+        this._worldTransform(ctx);
+        ctx.save();
+        ctx.shadowColor = S.coastGlow; ctx.shadowBlur = 14 * d;
+        ctx.fillStyle = S.land; ctx.fill(this.landPath);
+        ctx.restore();
+        this._worldTransform(ctx);
+        for (const cp of this.countyPaths) {
+          const meta = this.countyMeta[cp.id];
+          const dim = this.filters.county !== 'Todos' && this.filters.county !== cp.id;
+          if (S.countyAlpha > 0) {
+            ctx.globalAlpha = dim ? S.countyAlpha * 0.25 : S.countyAlpha * (this.filters.county === cp.id ? 1.8 : 1);
+            ctx.fillStyle = meta.color; ctx.fill(cp.path);
+          }
+          ctx.globalAlpha = dim ? 0.15 : S.countyEdge;
+          ctx.strokeStyle = meta.color; ctx.lineWidth = 1.2 / z; ctx.setLineDash([6 / z, 5 / z]);
+          ctx.stroke(cp.path);
         }
-        ctx.globalAlpha = dim ? 0.15 : S.countyEdge;
-        ctx.strokeStyle = meta.color; ctx.lineWidth = 1.2 / z; ctx.setLineDash([6 / z, 5 / z]);
-        ctx.stroke(cp.path);
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+        ctx.strokeStyle = S.landEdge; ctx.lineWidth = 1.6 / z; ctx.stroke(this.landPath);
       }
-      ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.strokeStyle = S.landEdge; ctx.lineWidth = 1.6 / z; ctx.stroke(this.landPath);
 
       ctx.setTransform(d, 0, 0, d, 0, 0);
       const view = { x0: tl.x - 200, x1: br.x + 200, y0: br.y - 200, y1: tl.y + 200 };
@@ -550,26 +648,103 @@
       // Satélite nocturno: luces urbanas a partir de la densidad real de lugares
       if (S.lights) this._drawLights(ctx, view);
 
-      // Capa de lugares GTADB
-      const lmHits = this.filters.gtadb ? this._drawLandmarks(ctx, view, S) : [];
-
       // Radar: anillos y barrido alrededor del jugador
       if (S.radar) this._drawRadar(ctx, now);
 
       // Ruta GPS
       if (this.route) this._drawRoute(ctx, now);
 
-      // Etiquetas
-      this._drawLabels(ctx, S);
+      // Etiquetas propias (el estilo ilustrado ya las trae en las teselas)
+      if (!S.tiles) this._drawLabels(ctx, S);
 
       // Niebla de guerra
       if (this.fog) this._drawFog(ctx);
 
-      // Pines curados + jugador
-      this.hitPins = lmHits;
-      this._drawPins(ctx, now);
+      // Marcadores, clústeres y jugador
+      this.hitPins = [];
+      this._drawMarkers(ctx, now, S);
       this._drawPlayer(ctx, now);
       this._drawCompass(ctx);
+    }
+
+    /* ------------------------------ Teselas --------------------------------- */
+    _hasTile(z, x, y) {
+      const L = this.tileBits[z];
+      if (!L) return false;
+      const c = x - L.x0, r = y - L.y0;
+      if (c < 0 || r < 0 || c >= L.cols || r >= L.rows) return false;
+      const i = r * L.cols + c;
+      return (L.bits[i >> 3] >> (7 - (i & 7))) & 1;
+    }
+    _tile(z, x, y, request) {
+      const key = z + '/' + x + '/' + y;
+      let e = this.tileCache.get(key);
+      if (e) {
+        this.tileCache.delete(key); this.tileCache.set(key, e); // LRU
+        e.frame = this.frameNo;
+        return e;
+      }
+      if (!request) return null;
+      const img = new Image();
+      e = { img, ok: false, frame: this.frameNo };
+      img.decoding = 'async';
+      img.onload = () => { e.ok = true; this.invalidate(); };
+      img.onerror = () => { e.err = true; };
+      img.src = this.tiles.path + z + '/' + x + '_' + y + '.' + this.tiles.ext;
+      this.tileCache.set(key, e);
+      if (this.tileCache.size > 700) {
+        for (const [k, v] of this.tileCache) {
+          if (this.tileCache.size <= 560) break;
+          if (v.frame < this.frameNo - 1 && !k.startsWith('0/') && !k.startsWith('1/') && !k.startsWith('2/')) this.tileCache.delete(k);
+        }
+      }
+      return e;
+    }
+    /** Precarga los niveles bajos (mapa completo, ~110 teselas) para que siempre haya fondo. */
+    preloadTiles(maxZ) {
+      if (!this.tiles) return;
+      for (let z = this.tiles.minZ; z <= Math.min(maxZ, this.tiles.maxZ); z++) {
+        const L = this.tileBits[z];
+        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
+          if (this._hasTile(z, L.x0 + c, L.y0 + r)) this._tile(z, L.x0 + c, L.y0 + r, true);
+        }
+      }
+    }
+    _drawTiles(ctx) {
+      const T = this.tiles, d = this.dpr, z = this.cam.z, half = T.half;
+      // Nivel cuya resolución cubre la densidad de píxeles del dispositivo
+      const L = clamp(Math.ceil(Math.log2(z * d * (2 * half) / T.size0) - 0.2), T.minZ, T.maxZ);
+      const unit = (2 * half) / (T.size0 * Math.pow(2, L) / T.tile); // unidades de mundo por tesela
+      const tl = this.screenToWorld(0, 0), br = this.screenToWorld(this.w, this.h);
+      const tx0 = Math.floor((tl.x + half) / unit), tx1 = Math.floor((br.x + half) / unit);
+      const ty0 = Math.floor((half - tl.y) / unit), ty1 = Math.floor((half - br.y) / unit);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          if (!this._hasTile(L, tx, ty)) continue; // océano uniforme: ya pintado
+          const a = this.worldToScreen(tx * unit - half, half - ty * unit);
+          const b = this.worldToScreen((tx + 1) * unit - half, half - (ty + 1) * unit);
+          const X0 = Math.round(a.x * d), Y0 = Math.round(a.y * d);
+          const DW = Math.round(b.x * d) - X0, DH = Math.round(b.y * d) - Y0;
+          const e = this._tile(L, tx, ty, true);
+          if (e.ok) { ctx.drawImage(e.img, X0, Y0, DW, DH); continue; }
+          // Mientras carga: recorte ampliado del antecesor más cercano ya disponible
+          for (let k = 1; L - k >= T.minZ; k++) {
+            const f = 1 << k, ax = Math.floor(tx / f), ay = Math.floor(ty / f);
+            if (!this._hasTile(L - k, ax, ay)) break;
+            const pe = this._tile(L - k, ax, ay, false);
+            if (pe && pe.ok) {
+              const sz = T.tile / f;
+              ctx.drawImage(pe.img, (tx - ax * f) * sz, (ty - ay * f) * sz, sz, sz, X0, Y0, DW, DH);
+              break;
+            }
+          }
+        }
+      }
+      ctx.restore();
     }
 
     _eachVisibleLm(view, fn) {
@@ -599,40 +774,6 @@
         ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill();
       });
       ctx.restore();
-    }
-
-    _drawLandmarks(ctx, view, S) {
-      const z = this.cam.z, cats = this.data.gtadbCats, hits = [];
-      const rad = z < 0.06 ? 1.3 : z < 0.15 ? 2 : z < 0.4 ? 3 : 4;
-      const showLabels = z >= 0.32;
-      const occupied = [];
-      const selLm = this.selected && this.selected.kind === 'lm' ? this.selected.id : -1;
-      this._eachVisibleLm(view, (lm) => {
-        if (!this._lmVisible(lm)) return;
-        const s = this.worldToScreen(lm.x, lm.y);
-        if (s.x < -10 || s.y < -10 || s.x > this.w + 10 || s.y > this.h + 10) return;
-        const col = S.radar ? '#34d399' : (cats[lm.cat] || cats.otr).color;
-        ctx.globalAlpha = lm.flags.includes('d') ? 0.35 : S.dot;
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(s.x, s.y, lm.i === selLm ? rad + 3 : rad, 0, TAU); ctx.fill();
-        if (lm.i === selLm) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
-        if (z >= 0.08) hits.push({ x: s.x, y: s.y, r: 14, sel: { kind: 'lm', id: lm.i } });
-        if (showLabels) {
-          const text = lm.name.split(',')[0];
-          ctx.font = '600 10px "Plus Jakarta Sans", system-ui, sans-serif';
-          const tw = ctx.measureText(text).width;
-          const box = { x: s.x + rad + 3, y: s.y - 6, w: tw, h: 12 };
-          if (!occupied.some((o) => box.x < o.x + o.w + 4 && box.x + box.w + 4 > o.x && box.y < o.y + o.h && box.y + box.h > o.y)) {
-            occupied.push(box);
-            ctx.globalAlpha = 0.92;
-            ctx.fillStyle = 'rgba(5,3,16,0.75)'; ctx.fillRect(box.x - 2, box.y - 1, tw + 4, 13);
-            ctx.fillStyle = '#e2e8f0'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-            ctx.fillText(text, box.x, s.y);
-          }
-        }
-      });
-      ctx.globalAlpha = 1;
-      return hits;
     }
 
     _drawLabels(ctx, S) {
@@ -688,6 +829,7 @@
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const path = () => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+      if (this.isLight) { path(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 9; ctx.stroke(); }
       path(); ctx.strokeStyle = 'rgba(236,72,153,0.3)'; ctx.lineWidth = 11; ctx.stroke();
       path(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 4.5; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -now * 0.035; ctx.stroke();
       ctx.restore();
@@ -717,62 +859,242 @@
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this._fog, 0, 0); ctx.restore();
     }
 
-    _drawPins(ctx, now) {
-      const pulse = (Math.sin(now * 0.005) + 1) / 2;
-      const catColor = {};
-      this.data.categories.forEach((c) => { catColor[c.id] = c.color; });
-      const sel = this.selected && this.selected.kind === 'poi' ? this.selected.id : null;
-      const pins = this.visiblePois();
-      // Los pines no seleccionados primero; el seleccionado encima
-      pins.sort((a, b) => (a.id === sel) - (b.id === sel));
-      for (const p of pins) {
-        const s = this.worldToScreen(p.x, p.y);
-        if (s.x < -30 || s.y < -30 || s.x > this.w + 30 || s.y > this.h + 30) continue;
-        const done = this.discovered.has(p.id), isSel = p.id === sel;
-        const col = done ? '#10b981' : catColor[p.category] || '#ec4899';
-        ctx.beginPath(); ctx.arc(s.x, s.y, (isSel ? 16 + pulse * 8 : 12), 0, TAU);
-        ctx.fillStyle = isSel ? 'rgba(255,255,255,0.22)' : col + '38'; ctx.fill();
-        // Pin tipo gota
-        const r = isSel ? 11 : 8.5;
-        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU);
-        ctx.fillStyle = col; ctx.fill();
-        ctx.lineWidth = isSel ? 3 : 2; ctx.strokeStyle = isSel ? '#fff' : '#090514'; ctx.stroke();
-        if (done) {
-          ctx.strokeStyle = '#090514'; ctx.lineWidth = 2.2; ctx.beginPath();
-          ctx.moveTo(s.x - 3.5, s.y); ctx.lineTo(s.x - 1, s.y + 2.8); ctx.lineTo(s.x + 4, s.y - 2.8); ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.arc(s.x, s.y, 2.8, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-        }
-        this.hitPins.push({ x: s.x, y: s.y, r: 24, sel: { kind: 'poi', id: p.id } });
+    /* ---------------------------- Marcadores -------------------------------- */
+    _glyph(ctx, name, x, y, size, color) {
+      const k = size / 24;
+      ctx.save();
+      ctx.translate(x - 12 * k, y - 12 * k); ctx.scale(k, k);
+      ctx.fillStyle = color; ctx.fill(glyphPath(name), 'evenodd');
+      ctx.restore();
+    }
+    _badgeDone(ctx, x, y) {
+      ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 5.2, 0, TAU); ctx.fillStyle = '#10b981'; ctx.fill();
+      this._glyph(ctx, 'check', x, y, 9, '#ffffff');
+    }
+    /** Marcador circular: sombra, borde blanco, color de categoría e icono. */
+    _dot(ctx, m, s, r, isSel, pulse) {
+      if (isSel) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, r + 7 + pulse * 6, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
       }
-      // los pines curados tienen prioridad en el toque
-      this.hitPins.sort((a, b) => (b.sel.kind === 'poi') - (a.sel.kind === 'poi'));
+      ctx.globalAlpha = m.gone ? 0.55 : 1;
+      ctx.beginPath(); ctx.arc(s.x, s.y + 1.6, r + 2.2, 0, TAU); ctx.fillStyle = 'rgba(15,23,42,0.28)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, r + 2.2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fillStyle = m.color; ctx.fill();
+      this._glyph(ctx, m.glyph, s.x, s.y, r * 1.3, '#ffffff');
+      ctx.globalAlpha = 1;
+      if (m.done) this._badgeDone(ctx, s.x + r * 0.8, s.y - r * 0.8);
+    }
+    /** Pin tipo gota para los secretos de Vice Hub (más visibles que la capa GTADB). */
+    _pin(ctx, m, s, isSel, pulse) {
+      const r = isSel ? 16 : 13.5, cy = s.y - r - 9;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, 6 + (isSel ? pulse * 5 : 0), 2.6, 0, 0, TAU);
+      ctx.fillStyle = 'rgba(15,23,42,0.35)'; ctx.fill();
+      const drop = () => {
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y - 1);
+        ctx.bezierCurveTo(s.x - 4, cy + r * 0.95, s.x - r - 2.2, cy + r * 0.55, s.x - r - 2.2, cy);
+        ctx.arc(s.x, cy, r + 2.2, Math.PI, 0);
+        ctx.bezierCurveTo(s.x + r + 2.2, cy + r * 0.55, s.x + 4, cy + r * 0.95, s.x, s.y - 1);
+        ctx.closePath();
+      };
+      drop(); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(15,23,42,0.25)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, cy, r, 0, TAU); ctx.fillStyle = m.done ? '#10b981' : m.color; ctx.fill();
+      this._glyph(ctx, m.done ? 'check' : m.glyph, s.x, cy, r * 1.25, '#ffffff');
+      if (isSel) { ctx.beginPath(); ctx.arc(s.x, cy, r + 5 + pulse * 4, 0, TAU); ctx.strokeStyle = m.color; ctx.lineWidth = 2; ctx.stroke(); }
+      return { x: s.x, y: cy, r: r + 10 };
+    }
+    /** Clúster: disco blanco con el número y anillo segmentado por categorías. */
+    _cluster(ctx, c, s) {
+      const n = c.items.length;
+      const R = 14 + Math.min(11, Math.log2(n) * 2.3);
+      const counts = new Map();
+      for (const it of c.items) counts.set(it.color, (counts.get(it.color) || 0) + 1);
+      const segs = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      ctx.beginPath(); ctx.arc(s.x, s.y + 2, R + 1, 0, TAU); ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, R + 1, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      const gap = segs.length > 1 ? 0.07 : 0;
+      let a = -Math.PI / 2;
+      ctx.lineWidth = 5; ctx.lineCap = 'butt';
+      for (const [col, k] of segs) {
+        const sw = (k / n) * TAU;
+        ctx.beginPath(); ctx.arc(s.x, s.y, R - 2.5, a + gap / 2, a + Math.max(gap / 2 + 0.02, sw - gap / 2));
+        ctx.strokeStyle = col; ctx.stroke();
+        a += sw;
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 ' + (n > 99 ? 11 : 12.5) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(n > 999 ? '999+' : String(n), s.x, s.y + 0.5);
+      return R + 6;
+    }
+
+    _drawMarkers(ctx, now, S) {
+      const { pois, lms } = this.markers();
+      const z = this.cam.z, W = this.w, H = this.h;
+      const pulse = (Math.sin(now * 0.005) + 1) / 2;
+      const sel = this.selected;
+      const isSel = (m) => sel && sel.kind === m.kind && sel.id === m.id;
+      const light = S.ui === 'light';
+
+      // Agrupación en rejilla anclada al mundo; el tamaño de celda se cuantiza por
+      // medias octavas de zoom para que los grupos no "tiemblen" al moverse.
+      const zq = Math.pow(2, Math.round(Math.log2(z) * 2) / 2);
+      const cell = 64 / zq;
+      const doCluster = z < 0.85; // a nivel de calle se muestran todos los marcadores
+      const m0 = this.screenToWorld(-cell * z - 40, -cell * z - 40), m1 = this.screenToWorld(W + cell * z + 40, H + cell * z + 40);
+      const singles = [], clusters = [];
+      let selItem = null;
+      if (doCluster) {
+        const groups = new Map();
+        for (const m of lms) {
+          if (m.x < m0.x || m.x > m1.x || m.y > m0.y || m.y < m1.y) continue;
+          if (isSel(m)) { selItem = m; continue; }
+          const key = Math.floor(m.x / cell) * 100003 + Math.floor(m.y / cell);
+          const g = groups.get(key);
+          if (g) g.push(m); else groups.set(key, [m]);
+        }
+        // Fusión voraz de grupos cercanos en pantalla (evita clústeres solapados)
+        const cand = [];
+        for (const g of groups.values()) {
+          let sx = 0, sy = 0;
+          for (const m of g) { sx += m.x; sy += m.y; }
+          cand.push({ x: sx / g.length, y: sy / g.length, items: g });
+        }
+        cand.sort((a, b) => b.items.length - a.items.length);
+        const thr = 58 / zq, merged = [];
+        for (const c of cand) {
+          let host = null;
+          for (const o of merged) {
+            const dx = o.x - c.x, dy = o.y - c.y;
+            if (dx * dx + dy * dy < thr * thr) { host = o; break; }
+          }
+          if (!host) { merged.push(c); continue; }
+          const n1 = host.items.length, n2 = c.items.length;
+          host.x = (host.x * n1 + c.x * n2) / (n1 + n2);
+          host.y = (host.y * n1 + c.y * n2) / (n1 + n2);
+          host.items = host.items.concat(c.items);
+        }
+        for (const c of merged) {
+          if (c.items.length === 1) singles.push(c.items[0]);
+          else clusters.push({ kind: 'cluster', x: c.x, y: c.y, items: c.items });
+        }
+      } else {
+        for (const m of lms) {
+          if (m.x < m0.x || m.x > m1.x || m.y > m0.y || m.y < m1.y) continue;
+          if (isSel(m)) selItem = m; else singles.push(m);
+        }
+      }
+
+      // Radio de los marcadores sueltos según el zoom
+      const r = z < 0.08 ? 8.5 : z < 0.3 ? 10 : 11.5;
+      // Huecos ocupados por marcadores: los nombres no se dibujan encima de ellos
+      const blocks = [];
+      const block = (x, y, rad) => { const b = { x: x - rad, y: y - rad, w: rad * 2, h: rad * 2 }; blocks.push(b); return b; };
+      for (const c of clusters) {
+        const s = this.worldToScreen(c.x, c.y);
+        const R = this._cluster(ctx, c, s);
+        block(s.x, s.y, R - 4);
+        this.hitPins.push({ x: s.x, y: s.y, r: R + 4, sel: c });
+      }
+      const placed = [];
+      for (const m of singles) {
+        const s = this.worldToScreen(m.x, m.y);
+        this._dot(ctx, m, s, r, false, pulse);
+        placed.push([m, s, block(s.x, s.y, r + 2)]);
+        this.hitPins.push({ x: s.x, y: s.y, r: r + 10, sel: { kind: 'lm', id: m.id } });
+      }
+      const poiList = pois.filter((m) => !isSel(m));
+      const selPoi = pois.find(isSel);
+      for (const m of pois) {
+        const s = this.worldToScreen(m.x, m.y);
+        block(s.x, s.y - 22, 16);
+      }
+      if (selItem) { const s = this.worldToScreen(selItem.x, selItem.y); block(s.x, s.y, r + 5); }
+      blocks.push({ x: W - 130, y: H - 110, w: 130, h: 110 }); // brújula y escala
+      // Nombres junto a los marcadores: a la derecha o, si no cabe, a la izquierda;
+      // se omiten si tapan otro marcador u otro nombre.
+      if (this.labels && z >= 0.4) {
+        const hits = (b, own) => blocks.some((o) => o !== own && b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
+        ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        for (const [m, s, own] of placed) {
+          if (s.x < -60 || s.x > W + 60 || s.y < 0 || s.y > H) continue;
+          const tw = ctx.measureText(m.name).width;
+          let box = null;
+          for (const bx of [s.x + r + 5, s.x - r - 5 - tw]) {
+            const b = { x: bx - 2, y: s.y - 7, w: tw + 4, h: 14 };
+            if (!hits(b, own)) { box = b; break; }
+          }
+          if (!box) continue;
+          blocks.push(box);
+          const tx = box.x + 2;
+          ctx.textAlign = 'left';
+          ctx.lineWidth = 3.5; ctx.strokeStyle = light ? 'rgba(255,255,255,0.95)' : 'rgba(5,3,16,0.9)';
+          ctx.strokeText(m.name, tx, s.y);
+          ctx.fillStyle = light ? '#0f172a' : '#e2e8f0';
+          ctx.fillText(m.name, tx, s.y);
+        }
+      }
+      // Secretos curados (nunca se agrupan) y elemento seleccionado encima
+      for (const m of poiList) {
+        const s = this.worldToScreen(m.x, m.y);
+        if (s.x < -40 || s.y < -10 || s.x > W + 40 || s.y > H + 60) continue;
+        const hit = this._pin(ctx, m, s, false, pulse);
+        this.hitPins.push({ ...hit, sel: { kind: 'poi', id: m.id } });
+      }
+      if (selItem) {
+        const s = this.worldToScreen(selItem.x, selItem.y);
+        this._dot(ctx, selItem, s, r + 3, true, pulse);
+        this.hitPins.push({ x: s.x, y: s.y, r: r + 12, sel: { kind: 'lm', id: selItem.id } });
+      }
+      if (selPoi) {
+        const s = this.worldToScreen(selPoi.x, selPoi.y);
+        const hit = this._pin(ctx, selPoi, s, true, pulse);
+        this.hitPins.push({ ...hit, sel: { kind: 'poi', id: selPoi.id } });
+      }
+      // Los secretos y lo dibujado encima tienen prioridad en el toque
+      this.hitPins.reverse();
     }
 
     _drawPlayer(ctx, now) {
       const s = this.worldToScreen(this.player.x, this.player.y);
       const pulse = (Math.sin(now * 0.004) + 1) / 2;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 13 + pulse * 6, 0, TAU); ctx.fillStyle = 'rgba(34,211,238,0.25)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fillStyle = '#090514'; ctx.fill();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = '#22d3ee'; ctx.stroke();
-      ctx.fillStyle = '#22d3ee'; ctx.beginPath();
-      ctx.moveTo(s.x, s.y - 5); ctx.lineTo(s.x + 4, s.y + 4); ctx.lineTo(s.x, s.y + 2); ctx.lineTo(s.x - 4, s.y + 4); ctx.closePath(); ctx.fill();
+      const col = this.isLight ? '#2563eb' : '#22d3ee';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 14 + pulse * 7, 0, TAU);
+      ctx.fillStyle = this.isLight ? 'rgba(37,99,235,0.22)' : 'rgba(34,211,238,0.25)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, TAU); ctx.fillStyle = this.isLight ? '#ffffff' : '#090514'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, 7.5, 0, TAU); ctx.fillStyle = col; ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath();
+      ctx.moveTo(s.x, s.y - 4.5); ctx.lineTo(s.x + 3.5, s.y + 3.5); ctx.lineTo(s.x, s.y + 1.8); ctx.lineTo(s.x - 3.5, s.y + 3.5); ctx.closePath(); ctx.fill();
     }
 
     _drawCompass(ctx) {
-      const cx = this.w - 30, cy = this.h - 46;
+      const L = this.isLight;
+      const cx = this.w - 30, cy = this.h - 50;
       ctx.save();
-      ctx.strokeStyle = 'rgba(34,211,238,0.5)'; ctx.lineWidth = 1.2;
+      if (L) { ctx.beginPath(); ctx.arc(cx, cy, 16, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); }
+      ctx.strokeStyle = L ? 'rgba(15,23,42,0.35)' : 'rgba(34,211,238,0.5)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(cx, cy, 14, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 3.5, cy); ctx.lineTo(cx - 3.5, cy); ctx.closePath(); ctx.fill();
-      ctx.font = '700 8px "JetBrains Mono", monospace'; ctx.fillStyle = '#22d3ee'; ctx.textAlign = 'center';
-      ctx.fillText('N', cx, cy - 18);
+      ctx.fillStyle = L ? '#94a3b8' : 'rgba(148,163,184,0.7)'; ctx.beginPath(); ctx.moveTo(cx, cy + 12); ctx.lineTo(cx + 3.5, cy); ctx.lineTo(cx - 3.5, cy); ctx.closePath(); ctx.fill();
+      ctx.font = '700 8px "JetBrains Mono", monospace'; ctx.fillStyle = L ? '#0f172a' : '#22d3ee'; ctx.textAlign = 'center';
+      ctx.fillText('N', cx, cy - 20);
       // Barra de escala
-      const km = this.cam.z * 1000;
-      const unit = km > 120 ? 1 : km > 25 ? 5 : 10;
+      const km = this.cam.z * 1000; // píxeles por kilómetro
+      const units = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
+      let unit = units[0];
+      for (const u of units) if (u * km <= 110) unit = u;
       const px = unit * km;
-      ctx.fillStyle = 'rgba(226,232,240,0.85)'; ctx.fillRect(this.w - 12 - px, this.h - 20, px, 2);
-      ctx.textAlign = 'right'; ctx.fillText('≈ ' + unit + ' km', this.w - 12, this.h - 25);
+      const label = '≈ ' + (unit < 1 ? Math.round(unit * 1000) + ' m' : unit + ' km');
+      ctx.lineJoin = 'round';
+      if (L) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(this.w - 14 - px, this.h - 22, px + 4, 6); }
+      ctx.fillStyle = L ? '#0f172a' : 'rgba(226,232,240,0.85)'; ctx.fillRect(this.w - 12 - px, this.h - 20, px, 2);
+      ctx.textAlign = 'right';
+      if (L) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.strokeText(label, this.w - 12, this.h - 26); }
+      ctx.fillText(label, this.w - 12, this.h - 26);
       ctx.restore();
     }
 
@@ -782,12 +1104,12 @@
       const sx = W / (this.b.maxX - this.b.minX), sy = H / (this.b.maxY - this.b.minY);
       if (!this._miniBase) {
         const off = document.createElement('canvas'); off.width = W; off.height = H;
-        const o = off.getContext('2d'), S = STYLES[this.style];
-        o.fillStyle = S.ocean[0]; o.fillRect(0, 0, W, H);
+        const o = off.getContext('2d'), S = STYLES[this.style], M = S.mini;
+        o.fillStyle = M.ocean; o.fillRect(0, 0, W, H);
         o.setTransform(sx, 0, 0, -sy, -this.b.minX * sx, this.b.maxY * sy);
-        o.fillStyle = S.radar ? '#052e1f' : '#1d1745'; o.fill(this.landPath);
-        for (const cp of this.countyPaths) { o.globalAlpha = 0.45; o.fillStyle = this.countyMeta[cp.id].color; o.fill(cp.path); }
-        o.globalAlpha = 1; o.strokeStyle = 'rgba(34,211,238,0.8)'; o.lineWidth = 1.5 / sx; o.stroke(this.landPath);
+        o.fillStyle = M.land; o.fill(this.landPath);
+        for (const cp of this.countyPaths) { o.globalAlpha = S.tiles ? 0.25 : 0.45; o.fillStyle = this.countyMeta[cp.id].color; o.fill(cp.path); }
+        o.globalAlpha = 1; o.strokeStyle = M.edge; o.lineWidth = 1.5 / sx; o.stroke(this.landPath);
         this._miniBase = off;
       }
       m.setTransform(1, 0, 0, 1, 0, 0);
@@ -804,5 +1126,6 @@
     }
   }
 
+  LeonidaMap.GLYPHS = GLYPHS;
   window.LeonidaMap = LeonidaMap;
 })();

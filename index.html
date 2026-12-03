@@ -27,6 +27,7 @@
 
   <link rel="stylesheet" href="./styles.css" />
   <script defer src="./data/leonida-geo.js"></script>
+  <script defer src="./data/leonida-tiles.js"></script>
   <script defer src="./data/leonida-data.js"></script>
   <script defer src="./js/map-engine.js"></script>
   <script defer src="./js/app.js"></script>
@@ -45,7 +46,7 @@
         Grand Theft Auto, GTA VI y Leonida son marcas de sus respectivos propietarios.
         Los secretos, horarios y recompensas son <em>estimaciones comunitarias</em> no confirmadas.
       </p>
-      <p class="splash-credit">Lugares y coordenadas: GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org</p>
+      <p class="splash-credit">Mapa base y lugares: GTA VI Map Tiles y Landmarks Data (CC BY 4.0) — map.gtadb.org y colaboradores</p>
       <button class="btn btn-grad btn-block" data-action="close-splash">Entrar a Leonida</button>
     </div>
   </div>
@@ -88,32 +89,33 @@
       </div>
     </div>
 
-    <!-- Reloj y clima de Leonida -->
-    <div id="weather-drawer" class="drawer" hidden>
-      <div class="drawer-inner">
-        <div class="row-between">
-          <div>
-            <span class="kicker cyan">Telemetría de Leonida</span>
-            <h2 class="display h3">Simulador de hora y clima</h2>
-          </div>
-          <button id="btn-live-clock" class="pill pill-green" data-action="toggle-live" aria-pressed="true">
-            <span class="dot-live" aria-hidden="true"></span><span id="live-label">1 s = 1 min · ON</span>
-          </button>
-        </div>
-        <label class="slider-label" for="time-slider">
-          <span>Hora en Leonida</span><span id="clock-detail" class="mono cyan">02:30 AM · Despejado</span>
-        </label>
-        <input id="time-slider" class="slider" type="range" min="0" max="1439" value="150" />
-        <div class="seg-grid3" role="radiogroup" aria-label="Clima">
-          <button class="seg-btn is-on" data-action="weather" data-weather="Despejado" role="radio" aria-checked="true">☀️ Despejado</button>
-          <button class="seg-btn" data-action="weather" data-weather="Niebla" role="radio" aria-checked="false">🌫️ Niebla</button>
-          <button class="seg-btn" data-action="weather" data-weather="Tormenta" role="radio" aria-checked="false">⛈️ Tormenta</button>
-        </div>
-        <div id="active-list" class="active-list"></div>
-        <p class="fine">Simulación: la ventana horaria y el clima de cada secreto son estimaciones comunitarias.</p>
-      </div>
-    </div>
   </header>
+
+  <!-- Reloj y clima de Leonida -->
+  <div id="weather-drawer" class="drawer" hidden>
+    <div class="drawer-inner">
+      <div class="row-between">
+        <div>
+          <span class="kicker cyan">Telemetría de Leonida</span>
+          <h2 class="display h3">Simulador de hora y clima</h2>
+        </div>
+        <button id="btn-live-clock" class="pill pill-green" data-action="toggle-live" aria-pressed="true">
+          <span class="dot-live" aria-hidden="true"></span><span id="live-label">1 s = 1 min · ON</span>
+        </button>
+      </div>
+      <label class="slider-label" for="time-slider">
+        <span>Hora en Leonida</span><span id="clock-detail" class="mono cyan">02:30 AM · Despejado</span>
+      </label>
+      <input id="time-slider" class="slider" type="range" min="0" max="1439" value="150" />
+      <div class="seg-grid3" role="radiogroup" aria-label="Clima">
+        <button class="seg-btn is-on" data-action="weather" data-weather="Despejado" role="radio" aria-checked="true">☀️ Despejado</button>
+        <button class="seg-btn" data-action="weather" data-weather="Niebla" role="radio" aria-checked="false">🌫️ Niebla</button>
+        <button class="seg-btn" data-action="weather" data-weather="Tormenta" role="radio" aria-checked="false">⛈️ Tormenta</button>
+      </div>
+      <div id="active-list" class="active-list"></div>
+      <p class="fine">Simulación: la ventana horaria y el clima de cada secreto son estimaciones comunitarias.</p>
+    </div>
+  </div>
 
   <main id="main">
     <!-- ================= MAPA ================= -->
@@ -121,53 +123,78 @@
       <div id="map-wrap" class="map-wrap">
         <canvas id="map-canvas" aria-label="Mapa interactivo de Leonida" role="img"></canvas>
 
-        <div class="map-hud-top">
-          <div class="map-row">
-            <div class="seg" role="radiogroup" aria-label="Estilo de mapa">
-              <button class="seg-btn is-on" data-action="map-style" data-style="tactical" role="radio" aria-checked="true">Táctico</button>
-              <button class="seg-btn" data-action="map-style" data-style="satellite" role="radio" aria-checked="false">Satélite</button>
-              <button class="seg-btn" data-action="map-style" data-style="radar" role="radio" aria-checked="false">Radar</button>
+        <div class="map-top">
+          <div class="search-row">
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+              <input id="map-search" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+                     placeholder="Buscar en el mapa" aria-label="Buscar secreto o lugar en el mapa" aria-controls="search-results" />
+              <button id="btn-search-clear" class="search-clear" data-action="clear-search" aria-label="Borrar búsqueda" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+              </button>
+              <ul id="search-results" class="search-results" role="listbox" hidden></ul>
             </div>
-            <button id="btn-fog" class="chip" data-action="toggle-fog" aria-pressed="false" title="Niebla de guerra: solo se revela lo descubierto">🌫️ Niebla</button>
+            <button id="btn-filters" class="fab fab-lg" data-action="open-filters" aria-label="Filtros y capas del mapa" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>
+              <span id="filter-badge" class="fab-badge" hidden></span>
+            </button>
           </div>
-
-          <div class="search-box">
-            <span class="search-icon" aria-hidden="true">🔍</span>
-            <input id="map-search" type="search" inputmode="search" autocomplete="off" spellcheck="false"
-                   placeholder="Buscar secreto o lugar (1.500+ lugares)…" aria-label="Buscar en el mapa" aria-controls="search-results" />
-            <ul id="search-results" class="search-results" role="listbox" hidden></ul>
-          </div>
-
-          <div id="county-bar" class="chip-row" role="toolbar" aria-label="Condados"></div>
-          <div id="cat-bar" class="chip-row" role="toolbar" aria-label="Categorías"></div>
-        </div>
-
-        <div class="map-zoom">
-          <button class="icon-btn" data-action="zoom-in" aria-label="Acercar">+</button>
-          <button class="icon-btn" data-action="zoom-out" aria-label="Alejar">−</button>
-          <button class="icon-btn pink" data-action="reset-view" aria-label="Ver toda Leonida">⌖</button>
-          <button class="icon-btn" data-action="locate-player" aria-label="Centrar en el jugador">◎</button>
-        </div>
-
-        <div class="map-hud-bottom">
-          <canvas id="minimap" class="minimap" width="96" height="128" aria-label="Minimapa: toca para mover la cámara"></canvas>
-          <div class="map-hud-cards">
-            <div id="gps-card" class="gps-card" hidden>
-              <div class="row-between">
-                <span class="kicker pink"><span class="dot-live pink" aria-hidden="true"></span> GPS activo</span>
-                <button class="mini-x" data-action="clear-gps" aria-label="Cancelar ruta">✕</button>
-              </div>
-              <p id="gps-dest" class="gps-dest">Destino</p>
-              <p id="gps-stats" class="mono fine">—</p>
-            </div>
-            <div class="coords-card mono">
-              <div id="hud-coords" class="cyan">x 0 · y 0</div>
-              <div class="muted">Doble toque: mover jugador 📍</div>
-            </div>
+          <div class="map-chips">
+            <button class="map-chip" data-action="map-info" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+              <span><b>MAPA:</b> <span id="map-info-label">Yanis V18 · GTADB</span></span>
+            </button>
+            <button id="btn-map-clock" class="map-chip" data-action="toggle-weather" aria-expanded="false" aria-controls="weather-drawer">
+              <span id="map-weather-emoji" aria-hidden="true">☀️</span>
+              <span id="map-clock" class="mono">02:30</span>
+              <span id="map-active" class="map-chip-sub">0 activos</span>
+            </button>
           </div>
         </div>
 
-        <p class="map-attrib">Datos: <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTADB</a> (CC BY 4.0) · costa estimada · Fan-made, no oficial</p>
+        <div class="map-side">
+          <div class="zoom-pill" role="group" aria-label="Zoom">
+            <button data-action="zoom-in" aria-label="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+            <span class="zoom-sep" aria-hidden="true"></span>
+            <button data-action="zoom-out" aria-label="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          </div>
+          <button class="fab" data-action="locate-player" aria-label="Centrar en el jugador">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" class="fill" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></svg>
+          </button>
+          <button id="btn-labels" class="fab" data-action="toggle-labels" aria-pressed="true" aria-label="Mostrar nombres de lugares">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.4 1.4 0 0 1 0 2l-7.1 7.1a1.4 1.4 0 0 1-2 0z" /><circle cx="8" cy="8" r="1.6" class="fill" /></svg>
+          </button>
+          <button class="fab" data-action="reset-view" aria-label="Ver toda Leonida">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+          </button>
+        </div>
+
+        <canvas id="minimap" class="minimap" width="96" height="128" aria-label="Minimapa: toca para mover la cámara" hidden></canvas>
+        <div class="coords-card mono">
+          <div id="hud-coords">x 0 · y 0</div>
+          <div class="muted">Doble toque: mover jugador 📍</div>
+        </div>
+
+        <div class="map-bottom">
+          <div id="gps-card" class="gps-card" hidden>
+            <div class="row-between">
+              <span class="kicker pink"><span class="dot-live pink" aria-hidden="true"></span> GPS activo</span>
+              <button class="mini-x" data-action="clear-gps" aria-label="Cancelar ruta">✕</button>
+            </div>
+            <p id="gps-dest" class="gps-dest">Destino</p>
+            <p id="gps-stats" class="mono fine">—</p>
+          </div>
+          <div id="map-hint" class="map-hint" role="note" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0v5.3l4.6.9a2 2 0 0 1 1.6 2.2l-.6 4.9a2.5 2.5 0 0 1-2.5 2.2h-4.3a2.5 2.5 0 0 1-2-1l-3.4-4.6a1.5 1.5 0 0 1 2.2-2z" /></svg>
+            Toca un marcador
+          </div>
+          <button id="progress-pill" class="progress-pill" data-action="tab" data-tab="checklist">
+            <span class="pp-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>
+            <span id="progress-text">0 de 0 descubrimientos</span>
+          </button>
+        </div>
+
+        <p class="map-attrib">© <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTADB.org</a> y colaboradores · CC BY 4.0 · fan-made, no oficial</p>
       </div>
 
       <div id="poi-sheet" class="sheet" hidden>
@@ -281,11 +308,65 @@
     </div>
   </div>
 
+  <div id="filter-modal" class="modal" hidden>
+    <div class="modal-card pad filter-card" role="dialog" aria-modal="true" aria-labelledby="filter-title">
+      <div class="row-between">
+        <div>
+          <span class="kicker cyan">Mapa de Leonida</span>
+          <h3 id="filter-title" class="display h2">Filtros y capas</h3>
+        </div>
+        <button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <span class="kicker">Estilo del mapa</span>
+      <div class="seg seg-full seg-4" role="radiogroup" aria-label="Estilo de mapa">
+        <button class="seg-btn is-on" data-action="map-style" data-style="illustrated" role="radio" aria-checked="true">Ilustrado</button>
+        <button class="seg-btn" data-action="map-style" data-style="tactical" role="radio" aria-checked="false">Táctico</button>
+        <button class="seg-btn" data-action="map-style" data-style="satellite" role="radio" aria-checked="false">Noche</button>
+        <button class="seg-btn" data-action="map-style" data-style="radar" role="radio" aria-checked="false">Radar</button>
+      </div>
+      <span class="kicker">Condado</span>
+      <div id="county-bar" class="chip-wrap" role="toolbar" aria-label="Condados"></div>
+      <span class="kicker pink">Secretos de Vice Hub</span>
+      <div id="cat-bar" class="chip-wrap" role="toolbar" aria-label="Categorías de secretos"></div>
+      <div class="row-between row-center">
+        <span id="gtadb-kicker" class="kicker cyan">Lugares GTADB</span>
+        <button id="btn-gtadb" class="switch" data-action="toggle-gtadb" role="switch" aria-checked="true" aria-label="Mostrar capa de lugares GTADB"><span></span></button>
+      </div>
+      <div id="lm-bar" class="chip-wrap" role="toolbar" aria-label="Categorías GTADB"></div>
+      <span class="kicker">Opciones</span>
+      <div class="opt-grid">
+        <button id="btn-fog" class="opt" data-action="toggle-fog" aria-pressed="false">🌫️ Niebla de guerra</button>
+        <button id="btn-minimap" class="opt" data-action="toggle-minimap" aria-pressed="false">🗺️ Minimapa</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-action="reset-filters">Restablecer</button>
+        <button class="btn btn-grad" data-action="close-modal">Ver mapa</button>
+      </div>
+    </div>
+  </div>
+  <div id="info-modal" class="modal" hidden>
+    <div class="modal-card pad" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <div class="row-between">
+        <div>
+          <span class="kicker cyan">Créditos del mapa</span>
+          <h3 id="info-title" class="display h2">Mapa de Leonida</h3>
+        </div>
+        <button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="sheet-desc"><strong>Mapa base:</strong> «Yanis — GTA VI Community Map V18», reconstrucción comunitaria publicada como <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Map Tiles</a> © gtadb.org y todos sus colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+      <p class="fine">Cambios: agua recoloreada, leyenda y barra de escala eliminadas, recodificación WebP y omisión de teselas de océano. Costa, condados y rejilla GPS derivados (estimación).</p>
+      <p class="sheet-desc"><strong>Lugares:</strong> <span id="info-lm-count">—</span> puntos de GTA VI Landmarks Data © gtadb.org y colaboradores, CC BY 4.0.</p>
+      <p class="claim">⚠ No es el mapa oficial del juego: geografía, nombres y secretos son estimaciones comunitarias. Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.</p>
+      <button class="btn btn-grad btn-block" data-action="close-modal">Entendido</button>
+    </div>
+  </div>
+  <div id="cluster-modal" class="modal" hidden><div id="cluster-card" class="modal-card pad" role="dialog" aria-modal="true" aria-label="Lugares agrupados"></div></div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <template id="legal-template">
     <p><strong>Vice Hub</strong> es una guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive. Grand Theft Auto y Leonida son marcas de sus propietarios.</p>
-    <p>Lugares y coordenadas: <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Landmarks Data</a> © GTADB.org y colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Cambios: recorte, categorización, costa y condados derivados (estimación).</p>
+    <p>Mapa base: «Yanis — GTA VI Community Map V18» (<a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Map Tiles</a>) y lugares: GTA VI Landmarks Data, © GTADB.org y colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Cambios: recoloreado y recorte de teselas, categorización, costa y condados derivados (estimación).</p>
     <p>Secretos, horarios, recompensas, precios y estadísticas: estimaciones comunitarias / ilustrativas.</p>
   </template>
 </body>
