@@ -129,6 +129,17 @@ jobs:
           bubblewrap build --skipPwaValidation
           test -f app-release-signed.apk
 
+      - name: Verificar el AndroidManifest del APK
+        working-directory: twa-android
+        run: |
+          "$SDK_DIR/build-tools/${BUILD_TOOLS}/aapt2" dump xmltree --file AndroidManifest.xml app-release-signed.apk > apk-manifest.txt
+          # android-browser-helper activa/desactiva ManageDataLauncherActivity al arrancar:
+          # si no está declarada en el manifest, la app se cierra nada más abrirse.
+          for c in LauncherActivity ManageDataLauncherActivity; do
+            grep -q "$c" apk-manifest.txt || { echo "::error::Falta $c en el AndroidManifest del APK (¿enableSiteSettingsShortcut en false?)"; exit 1; }
+          done
+          echo "AndroidManifest OK"
+
       - name: Verificar firma del APK
         working-directory: twa-android
         run: |
