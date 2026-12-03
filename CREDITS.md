@@ -27,7 +27,7 @@ sus respectivos propietarios.
     restringido propio (`tools/pthload.py`, sin `pickle` arbitrario) y **no** se publican; la web
     solo sirve las imágenes resultantes. El z5 publicado se obtiene reduciendo esa salida.
   - Recodificación a WebP y omisión de las teselas que solo contienen océano:
-    se publican __TILES__ teselas (__MB__ MB), niveles 0–6.
+    se publican 17.172 teselas (24,8 MB), niveles 0–6 (z6: 12.146 teselas, 14,5 MB).
   - Se deriva una máscara tierra/agua (rejilla de 80 u) que alimenta la costa y el GPS.
 - Las teselas se sirven desde este mismo sitio (`./tiles/`); la app no hace peticiones a gtadb.org.
 
