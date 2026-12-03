@@ -9,14 +9,17 @@ Licencia: CC BY 4.0 — "GTA VI Map Tiles (CC BY 4.0) — https://map.gtadb.org"
 atribución: gtadb.org y todos sus colaboradores (incluido el autor del mapa).
 
 Cambios realizados (requisito CC BY 4.0):
+  * Nivel 5 limpiado y nivel 6 nuevo (x2) con superresolución Real-ESRGAN
+    (modelo realesr-animevideov3, BSD-3-Clause; inferencia con onnxruntime).
   * Recoloreado del agua (azul -> turquesa) y océano profundo uniforme.
   * Se eliminan la leyenda/créditos incrustados y la barra de escala (se
     sustituyen por agua); los créditos se muestran en la app.
   * Recodificación a WebP y omisión de teselas de océano uniforme.
   * Se deriva una máscara tierra/agua (rejilla de 80 u) para costa y GPS.
 
-Uso (solo lee imágenes como datos; sin red):
-  python3 -I tools/build_tiles.py <dir yanis,18> tiles/leonida data/leonida-tiles.js [landmask.npy]
+Uso (solo lee imágenes y pesos como datos; sin red):
+  python3 tools/build_tiles.py <dir yanis,18> tiles/leonida data/leonida-tiles.js [landmask.npy] [realesr-animevideov3.pth]
+  (sin el .pth se omite el nivel 6 y el nivel 5 se toma tal cual)
 """
 import base64
 import json
@@ -46,8 +49,9 @@ def world_grid(z, tx, ty):
 
 
 def water_weight(rgb):
+    # Agua: azul saturado (b-r >= 80). Los tejados azul grisáceo (b-r ~ 45) no cuentan.
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    return np.clip((b - r - 40) / 35.0, 0, 1) * np.clip((b - g + 8) / 28.0, 0, 1)
+    return np.clip((b - r - 55) / 25.0, 0, 1) * np.clip((b - g + 8) / 28.0, 0, 1)
 
 
 # Mapa de degradado para el agua: profundo -> somero -> orilla (tonos turquesa)
@@ -88,7 +92,31 @@ class Grader:
         return np.clip(out, 0, 255).astype(np.uint8), landw
 
 
-def main(src, out_dir, js_path, mask_path=None):
+SR_MARGIN = 12  # píxeles de contexto de las teselas vecinas (evita costuras)
+
+
+def context_tile(level, tx, ty, deep):
+    """Tesela 256 con un margen de SR_MARGIN px tomado de sus vecinas."""
+    big = np.empty((768, 768, 3), np.uint8)
+    big[:] = np.array(deep, np.uint8)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            p = level.get((tx + dx, ty + dy))
+            if p:
+                big[(dy + 1) * 256:(dy + 2) * 256, (dx + 1) * 256:(dx + 2) * 256] = np.asarray(Image.open(p).convert("RGB"))
+    m = SR_MARGIN
+    return big[256 - m:512 + m, 256 - m:512 + m]
+
+
+def save_tile(out_dir, z, tx, ty, out, deep_t):
+    if np.abs(out.astype(int) - deep_t.round().astype(int)).max() <= 3:
+        return 0  # océano uniforme: lo pinta el motor
+    dst = os.path.join(out_dir, str(z), f"{tx}_{ty}.webp")
+    Image.fromarray(out).save(dst, "WEBP", quality=74 if z >= 5 else 72, method=5)
+    return os.path.getsize(dst)
+
+
+def main(src, out_dir, js_path, mask_path=None, model_path=None):
     tiles = {}
     for z in range(0, 6):
         d = os.path.join(src, str(z))
@@ -108,32 +136,65 @@ def main(src, out_dir, js_path, mask_path=None):
     ocean = "#%02x%02x%02x" % tuple(int(round(v)) for v in grade.deep_t)
     print("deep", deep, "->", ocean)
 
-    levels = {}
-    total = kept = size = 0
+    up = None
+    if model_path:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import srvgg
+        up = srvgg.Upscaler(model_path)
+
+    kept_tiles = {}
+    total = size = 0
     for z in sorted(tiles):
-        xs = [t[0] for t in tiles[z]]
-        ys = [t[1] for t in tiles[z]]
-        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-        cols, rows = x1 - x0 + 1, y1 - y0 + 1
-        bits = np.zeros(cols * rows, dtype=np.uint8)
         os.makedirs(os.path.join(out_dir, str(z)), exist_ok=True)
-        for tx, ty, p in tiles[z]:
+        if z == 5 and up:
+            os.makedirs(os.path.join(out_dir, "6"), exist_ok=True)
+        level = {(tx, ty): p for tx, ty, p in tiles[z]}
+        for i, (tx, ty, p) in enumerate(sorted(tiles[z])):
             total += 1
-            rgb = np.asarray(Image.open(p).convert("RGB"), dtype=float)
-            if rgb.shape[:2] != (256, 256):
+            rgb8 = np.asarray(Image.open(p).convert("RGB"))
+            if rgb8.shape[:2] != (256, 256):
                 continue
+            if z == 5 and up:
+                if np.abs(rgb8.astype(int) - np.array(deep)).max() <= 6:
+                    continue  # océano: ni nivel 5 ni 6
+                m4 = SR_MARGIN * 4
+                big = up(context_tile(level, tx, ty, deep))[m4:m4 + 1024, m4:m4 + 1024]
+                img = Image.fromarray(big)
+                half = np.asarray(img.resize((512, 512), Image.LANCZOS), dtype=float)
+                for sy in (0, 1):
+                    for sx in (0, 1):
+                        sub = half[sy * 256:(sy + 1) * 256, sx * 256:(sx + 1) * 256]
+                        wx, wy = world_grid(6, tx * 2 + sx, ty * 2 + sy)
+                        out, _ = grade(sub, wx, wy)
+                        b = save_tile(out_dir, 6, tx * 2 + sx, ty * 2 + sy, out, grade.deep_t)
+                        if b:
+                            size += b
+                            kept_tiles.setdefault(6, set()).add((tx * 2 + sx, ty * 2 + sy))
+                rgb = np.asarray(img.resize((256, 256), Image.LANCZOS), dtype=float)
+                if i % 200 == 0:
+                    print("  z5", i, "/", len(tiles[z]), flush=True)
+            else:
+                rgb = rgb8.astype(float)
             wx, wy = world_grid(z, tx, ty)
             out, _ = grade(rgb, wx, wy)
-            if np.abs(out.astype(int) - grade.deep_t.round().astype(int)).max() <= 3:
-                continue  # océano uniforme: lo pinta el motor
-            dst = os.path.join(out_dir, str(z), f"{tx}_{ty}.webp")
-            Image.fromarray(out).save(dst, "WEBP", quality=72, method=5)
-            size += os.path.getsize(dst)
+            b = save_tile(out_dir, z, tx, ty, out, grade.deep_t)
+            if b:
+                size += b
+                kept_tiles.setdefault(z, set()).add((tx, ty))
+        print("z", z, "tiles", len(tiles[z]), "kept", len(kept_tiles.get(z, ())), flush=True)
+
+    levels = {}
+    for z in sorted(kept_tiles):
+        xs = [t[0] for t in kept_tiles[z]]
+        ys = [t[1] for t in kept_tiles[z]]
+        x0, y0 = min(xs), min(ys)
+        cols, rows = max(xs) - x0 + 1, max(ys) - y0 + 1
+        bits = np.zeros(cols * rows, dtype=np.uint8)
+        for tx, ty in kept_tiles[z]:
             bits[(ty - y0) * cols + (tx - x0)] = 1
-            kept += 1
         levels[z] = {"x0": x0, "y0": y0, "cols": cols, "rows": rows,
                      "bits": base64.b64encode(np.packbits(bits).tobytes()).decode()}
-        print("z", z, "tiles", len(tiles[z]), "kept", int(bits.sum()))
+    kept = sum(len(v) for v in kept_tiles.values())
 
     meta = {
         "source": "GTA VI Map Tiles (CC BY 4.0) — https://map.gtadb.org",
@@ -141,12 +202,12 @@ def main(src, out_dir, js_path, mask_path=None):
         "attribution": "gtadb.org y todos sus colaboradores",
         "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
         "via": SRC_ID,
-        "changes": "Agua recoloreada a turquesa, leyenda y escala eliminadas, recodificación WebP, teselas de océano uniformes omitidas.",
+        "changes": "Nivel 5 limpiado y nivel 6 generado con superresolución (Real-ESRGAN, BSD-3), agua recoloreada a turquesa, leyenda y escala eliminadas, recodificación WebP, teselas de océano uniformes omitidas.",
     }
     js = ("/* Generado por tools/build_tiles.py — NO EDITAR A MANO.\n"
           " * Índice de la capa base ilustrada (tiles/leonida/{z}/{x}_{y}.webp).\n"
           " * Teselas: Yanis — GTA VI Community Map V18 · GTA VI Map Tiles (CC BY 4.0) — https://map.gtadb.org\n"
-          " * Cambios: agua recoloreada, leyenda/escala eliminadas, WebP, océano uniforme omitido.\n */\n"
+          " * Cambios: niveles 5-6 con superresolución, agua recoloreada, leyenda/escala eliminadas, WebP.\n */\n"
           "window.LEONIDA_TILES = " + json.dumps({
               "meta": meta, "path": "./tiles/leonida/", "ext": "webp", "tile": 256, "size0": MAP_PX0,
               "half": HALF, "minZ": 0, "maxZ": max(levels), "ocean": ocean, "levels": levels,
@@ -177,4 +238,4 @@ def main(src, out_dir, js_path, mask_path=None):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
