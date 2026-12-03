@@ -1,0 +1,63 @@
+{
+  "packageId": "io.github.guacen.vicehubleonida",
+  "host": "guacen.github.io",
+  "name": "Vice Hub — Guía independiente de GTA VI",
+  "launcherName": "Vice Hub",
+  "display": "standalone",
+  "themeColor": "#090514",
+  "themeColorDark": "#090514",
+  "navigationColor": "#090514",
+  "navigationColorDark": "#090514",
+  "navigationDividerColor": "#090514",
+  "navigationDividerColorDark": "#090514",
+  "backgroundColor": "#090514",
+  "enableNotifications": false,
+  "startUrl": "/vice-hub-leonida/",
+  "iconUrl": "https://guacen.github.io/vice-hub-leonida/icons/icon-512.png",
+  "maskableIconUrl": "https://guacen.github.io/vice-hub-leonida/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./release.keystore",
+    "alias": "vicehub"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Checklist 100%",
+      "shortName": "Checklist",
+      "url": "https://guacen.github.io/vice-hub-leonida/#checklist",
+      "chosenIconUrl": "https://guacen.github.io/vice-hub-leonida/icons/icon-192.png"
+    },
+    {
+      "name": "Radar de secretos",
+      "shortName": "Secretos",
+      "url": "https://guacen.github.io/vice-hub-leonida/#radar",
+      "chosenIconUrl": "https://guacen.github.io/vice-hub-leonida/icons/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://guacen.github.io/vice-hub-leonida/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://guacen.github.io/vice-hub-leonida/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "appVersion": "1.0.0"
+}

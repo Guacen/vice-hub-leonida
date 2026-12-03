@@ -37,7 +37,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); overscroll-behavior-y: contain; /* sin «tirar para recargar» en Android/TWA */ }
 body {
   margin: 0; height: 100vh; height: 100dvh; overflow: hidden;
   display: flex; flex-direction: column;

@@ -407,7 +407,7 @@
   };
 
   window.LEONIDA_DATA = Object.freeze({
-    version: '2.3.0',
+    version: '2.3.1',
     disclaimer: 'Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.',
     counties: COUNTIES, categories: CATEGORIES, gtadbCats: GTADB_CATS,
     pois: POIS, reels: REELS, catalog: CATALOG,

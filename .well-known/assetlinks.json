@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.guacen.vicehubleonida",
+      "sha256_cert_fingerprints": [
+        "11:23:7E:A5:73:82:F1:A4:72:2D:8E:46:57:7F:46:58:8D:4C:77:97:37:64:8A:88:B3:70:C1:9B:91:D9:37:77"
+      ]
+    }
+  }
+]

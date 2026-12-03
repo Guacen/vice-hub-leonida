@@ -3,7 +3,7 @@
   "short_name": "Vice Hub",
   "description": "Guía independiente y no oficial creada por fans: mapa de Leonida con guía de cada lugar, easter eggs, checklist 100% y garajes. Sin afiliación con Rockstar Games ni Take-Two Interactive.",
   "id": "./",
-  "start_url": "./#mapa",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
@@ -18,6 +18,7 @@
     { "src": "./icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [

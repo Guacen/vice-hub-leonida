@@ -24,6 +24,14 @@ jobs:
           for f in js/*.js data/*.js sw.js; do node --check "$f"; done
       - name: Comprobar JSON del manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+      - name: Comprobar Digital Asset Links (TWA Android)
+        run: |
+          node -e "
+            const a = JSON.parse(require('fs').readFileSync('.well-known/assetlinks.json', 'utf8'));
+            const ok = Array.isArray(a) && a.every((s) => s.relation.includes('delegate_permission/common.handle_all_urls')
+              && s.target.namespace === 'android_app' && s.target.package_name
+              && s.target.sha256_cert_fingerprints.every((f) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
+            if (!ok) { console.error('assetlinks.json inválido'); process.exit(1); }"
       - name: Sin rutas absolutas ni claves expuestas
         run: |
           if grep -nE '(src|href)="/[^/]' index.html; then echo "Ruta absoluta encontrada"; exit 1; fi
@@ -43,7 +51,7 @@ jobs:
       - name: Preparar artefacto (solo archivos públicos)
         run: |
           mkdir -p _site
-          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll js data icons tiles CREDITS.md README.md _site/
+          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll .well-known js data icons tiles CREDITS.md README.md _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

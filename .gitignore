@@ -3,3 +3,21 @@ __pycache__/
 .DS_Store
 _site/
 node_modules/
+
+# --- Android TWA: credenciales y binarios (nunca al repositorio) ---
+*.keystore
+*.jks
+*.p12
+signing.properties
+twa-android/build/
+twa-android/app/build/
+twa-android/.gradle/
+twa-android/local.properties
+twa-android/*.apk
+twa-android/*.aab
+twa-android/*.idsig
+twa-android/CREDENCIALES-PRIVADAS.txt
+# El proyecto Android se regenera en CI desde twa-manifest.json (bubblewrap update):
+# solo se versiona la configuración pública; nada de gradle-wrapper.jar ni recursos generados.
+twa-android/*
+!twa-android/twa-manifest.json
