@@ -118,6 +118,8 @@
       this.mctx = this.mini ? this.mini.getContext('2d') : null;
       this.geo = opts.geo;
       this.data = opts.data;
+      // Lugares GTADB que ya representa un punto curado (mismo id): no se duplica el marcador
+      this.anchored = new Set(this.data.pois.map((p) => p.anchor).filter((a) => /^L\d+$/.test(a)));
       this.tiles = opts.tiles || null;
       this.cb = opts.callbacks || {};
 
@@ -170,7 +172,7 @@
       this.bucket = B;
       this.lmGrid = new Map();
       this.landmarks = g.landmarks.map((r, i) => {
-        const lm = { i, name: r[0], x: r[1], y: r[2], cat: r[3], flags: r[4], real: r[5], gid: r[6], county: null };
+        const lm = { i, name: r[0], x: r[1], y: r[2], cat: r[3], flags: r[4], real: r[5], gid: r[6], fn: r[7] || '', kw: '', glyph: null, county: null };
         lm.county = this.countyAt(lm.x, lm.y);
         const key = Math.floor(lm.x / B) + ',' + Math.floor(lm.y / B);
         if (!this.lmGrid.has(key)) this.lmGrid.set(key, []);
@@ -224,7 +226,13 @@
       return { x: (sx - this.w / 2) / this.cam.z + this.cam.x, y: this.cam.y - (sy - this.h / 2) / this.cam.z };
     }
     get zMin() { return Math.min(this.w / (this.b.maxX - this.b.minX), this.h / (this.b.maxY - this.b.minY)) * 0.85; }
-    get zMax() { return 1.6; }
+    /** Zoom máximo: con teselas, no ampliar más de 1,25× la resolución del nivel más detallado
+     *  (z6 = 2 px/unidad → 1,6, el tope de la interfaz). Así el mapa no se pixela al acercarse. */
+    get zMax() {
+      const T = this.tiles;
+      if (!T) return 1.6;
+      return Math.min(1.6, Math.max(0.5, 1.25 * T.size0 * Math.pow(2, T.maxZ) / (2 * T.half)));
+    }
     invalidate(ms) {
       this.dirty = true;
       if (ms) this.animUntil = Math.max(this.animUntil, performance.now() + ms);
@@ -292,10 +300,10 @@
       }
       if (f.gtadb) {
         for (const lm of this.landmarks) {
-          if (!this._lmVisible(lm)) continue;
-          if (q.length >= 2 && !norm(lm.name + ' ' + lm.real).includes(q)) continue;
+          if (this.anchored.has(lm.gid) || !this._lmVisible(lm)) continue;
+          if (q.length >= 2 && !norm(lm.name + ' ' + lm.real + ' ' + lm.kw).includes(q)) continue;
           const st = this.lmStyle[lm.cat] || this.lmStyle.otr;
-          lms.push({ kind: 'lm', id: lm.i, x: lm.x, y: lm.y, color: st.color, glyph: st.glyph, cat: lm.cat, name: lm.name.split(',')[0], done: this.visited.has(lm.gid), gone: lm.flags.includes('d') });
+          lms.push({ kind: 'lm', id: lm.i, x: lm.x, y: lm.y, color: st.color, glyph: lm.glyph || st.glyph, cat: lm.cat, name: lm.name.split(',')[0], done: this.visited.has(lm.gid) });
         }
       }
       this._mk = { pois, lms, total: pois.length + lms.length, done: pois.filter((m) => m.done).length + lms.filter((m) => m.done).length };
@@ -878,12 +886,10 @@
         ctx.beginPath(); ctx.arc(s.x, s.y, r + 7 + pulse * 6, 0, TAU);
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
       }
-      ctx.globalAlpha = m.gone ? 0.55 : 1;
       ctx.beginPath(); ctx.arc(s.x, s.y + 1.6, r + 2.2, 0, TAU); ctx.fillStyle = 'rgba(15,23,42,0.28)'; ctx.fill();
       ctx.beginPath(); ctx.arc(s.x, s.y, r + 2.2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
       ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fillStyle = m.color; ctx.fill();
       this._glyph(ctx, m.glyph, s.x, s.y, r * 1.3, '#ffffff');
-      ctx.globalAlpha = 1;
       if (m.done) this._badgeDone(ctx, s.x + r * 0.8, s.y - r * 0.8);
     }
     /** Pin tipo gota para los secretos de Vice Hub (más visibles que la capa GTADB). */

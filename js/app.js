@@ -9,6 +9,7 @@
   const D = window.LEONIDA_DATA;
   const G = window.LEONIDA_GEO;
   const T = window.LEONIDA_TILES || null;
+  const GU = window.LEONIDA_GUIDE || null; // guía por tipo de lugar, región y personaje (opcional)
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -25,11 +26,14 @@
   const GLY = window.LeonidaMap.GLYPHS;
   const icon = (glyph, color) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${color || '#fff'}" fill-rule="evenodd" d="${GLY[glyph] || GLY.pin}"/></svg>`;
   const fmtN = (n) => n.toLocaleString('es-ES');
+  const fmtDist = (u) => (u < 950 ? `${Math.round(u / 10) * 10} m` : `${(u / 1000).toFixed(1).replace('.', ',')} km`);
+  const STATUS = { ok: ['ok', '✓ Coinciden varias fuentes'], var: ['warn', '≈ Las fuentes discrepan en algún detalle'], pos: ['warn', '≈ Ubicación aproximada'] };
 
   /* ============================ Persistencia ============================ */
   const KEY = 'vicehub_v2';
   const LEGACY_KEY = 'vicehub_leonida_canvas_v1';
-  const LEGACY_IDS = { 'poi-arma-littlecuba': 'poi-arma-rockridge', 'poi-ev-oceandrive': 'poi-ev-oceanbeach', 'poi-arma-kalaga': 'poi-arma-redshaw' };
+  const LEGACY_IDS = { 'poi-arma-littlecuba': 'poi-arma-rockridge', 'poi-arma-kalaga': 'poi-arma-redshaw',
+    'poi-prop-jason': 'poi-ref-jason', 'poi-garage-raceway': 'poi-ev-raceway', 'poi-garage-keys': 'poi-ev-marina' };
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
@@ -48,7 +52,7 @@
     minutes: 150, weather: 'Despejado', live: true,
     mapCounty: 'Todos', mapCat: 'Todos',
     radarFilter: 'Todos', checkQuery: '', checkStatus: 'Todos',
-    baseCat: 'vehiculos', compare: [],
+    baseCat: 'garajes',
     selected: null, routeTarget: null
   };
 
@@ -113,6 +117,96 @@
     }
   });
 
+  /* ============================ Guía de lugares ============================ */
+  // Tipo de cada lugar: etiqueta de función de GTADB (#guns, #gas…) o, si no hay, su categoría.
+  const byType = new Map();
+  const regionOf = (lm) => {
+    const n = lm.name;
+    if (/Vice City|Vice Beach|Port Vice|International Airport/.test(n)) return 'vc';
+    if (/Ambrosia|Belville|Lake Leonida|Waning Sands/.test(n)) return 'ambrosia';
+    if (/Port Gellhorn|Capri/.test(n)) return 'gellhorn';
+    if (/Kalaga|Millport|Redhill/.test(n)) return 'kalaga';
+    if (/Key Lento|Goose Key|Southwind|Keys/.test(n) || lm.y < -5150) return 'keys';
+    if (/Hamlet|Grassrivers|Watson Bay|Bluegrass|Mariana County/.test(n)) return 'grass';
+    if (/Kelly County/.test(n)) return 'gellhorn';
+    if (/Lummox County/.test(n)) return 'kalaga';
+    if (/Leonard County/.test(n)) return 'ambrosia';
+    return { 'vice-dale': 'vc', leonard: 'ambrosia', kelly: 'gellhorn', mariana: 'grass', lummox: 'kalaga' }[lm.county] || null;
+  };
+  if (GU) {
+    map.landmarks.forEach((lm) => {
+      const tags = lm.fn ? lm.fn.split(' ') : [];
+      const tagType = tags.map((t) => GU.tags[t]).find((t) => t && GU.types[t]);
+      lm.type = tagType || GU.cats[lm.cat] || 'place';
+      lm.region = regionOf(lm);
+      if (tagType) {
+        lm.glyph = GU.types[tagType].glyph;
+        if (!byType.has(tagType)) byType.set(tagType, []);
+        byType.get(tagType).push(lm);
+      }
+      lm.chars = tags.filter((t) => t[0] === '@' && GU.chars[t]);
+      lm.kw = [GU.types[lm.type].label].concat(lm.chars.map((c) => GU.chars[c].name)).join(' ');
+    });
+  }
+  const srcLinks = (keys) => {
+    if (!GU) return '';
+    const seen = new Set(), out = [];
+    keys.forEach((k) => { if (GU.src[k] && !seen.has(k)) { seen.add(k); out.push(GU.src[k]); } });
+    return out.map(([label, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`).join('');
+  };
+  const sec = (title, items, cls) => {
+    const list = (items || []).filter(Boolean);
+    if (!list.length) return '';
+    return `<section class="gsec ${cls || ''}"><h4>${title}</h4><ul>${[...new Set(list)].map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`;
+  };
+  function nearby(lm) {
+    if (!GU) return [];
+    const out = [];
+    GU.near.forEach((t) => {
+      let best = null, bd = Infinity;
+      (byType.get(t) || []).forEach((o) => {
+        if (o === lm) return;
+        const d = Math.hypot(o.x - lm.x, o.y - lm.y);
+        if (d < bd) { bd = d; best = o; }
+      });
+      if (best && bd < 2500) out.push([bd, best, t]);
+    });
+    return out.sort((a, b) => a[0] - b[0]).slice(0, 5);
+  }
+  /** «Cerca» (servicios más próximos) y «En la zona» (región) para un lugar. */
+  function contextBlocks(lm) {
+    if (!GU || !lm) return '';
+    const rg = GU.regions[lm.region], near = nearby(lm);
+    const nearHtml = near.length ? `<section class="gsec"><h4>Cerca</h4><ul class="near">${near.map(([d, o, t]) =>
+      `<li><button data-action="goto" ${POI_BY_ANCHOR.has(o.gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(o.gid))}"` : `data-kind="lm" data-id="${o.i}"`}><span class="nm">${esc(GU.types[t].label)}</span><span class="meta">${esc(o.name.split(',')[0])} · ${fmtDist(d)}</span></button></li>`).join('')}</ul></section>` : '';
+    const zone = rg ? `<details class="gsec gzone"><summary>En la zona: ${esc(rg.name)}</summary><p>${esc(rg.what)}</p>${sec('Qué hacer', rg.todo)}${sec('Qué encontrar', rg.find)}</details>` : '';
+    return nearHtml + zone;
+  }
+  // Lugar GTADB de referencia de un punto curado (su ancla, o el más cercano si es aproximado)
+  const LM_BY_GID = new Map(map.landmarks.map((l) => [l.gid, l]));
+  const POI_BY_ANCHOR = new Map(D.pois.filter((p) => map.anchored.has(p.anchor)).map((p) => [p.anchor, p.id]));
+  function anchorLm(p) {
+    const g = p.anchor.replace(/^near:/, '');
+    return LM_BY_GID.get(g) || null;
+  }
+  function guideBlocks(lm) {
+    if (!GU) return '';
+    const ty = GU.types[lm.type] || GU.types.place, pl = GU.places[lm.gid] || {}, rg = GU.regions[lm.region];
+    const chars = lm.chars.map((c) => GU.chars[c]);
+    const what = [pl.what || (lm.type === 'place' && chars.length ? `Lugar vinculado a ${chars.map((c) => c.name).join(' y ')} (${chars[0].role.toLowerCase()}).` : ty.what)];
+    if (lm.flags.includes('n')) what.push('GTADB aún no conoce su nombre en el juego.');
+    if (lm.real) what.push(`Inspirado en (mundo real, según GTADB): ${lm.real}.`);
+    const charHtml = chars.map((c) => `<div class="gchar"><b>${esc(c.name)}</b> <span class="muted">· ${esc(c.role)}</span><p>${esc(c.text)}</p></div>`).join('');
+    const links = srcLinks((pl.src || []).concat(chars.flatMap((c) => c.src || []), ty.src || [], rg ? rg.src : []).filter((k) => k !== 'gtadb'));
+    return `<section class="gsec gwhat"><h4>Qué es</h4>${what.map((w) => `<p>${esc(w)}</p>`).join('')}</section>
+      ${charHtml ? `<section class="gsec"><h4>Personaje</h4>${charHtml}</section>` : ''}
+      ${sec('Qué puedes hacer', (pl.todo || []).concat(ty.todo || []))}
+      ${sec('Qué puedes encontrar', (pl.find || []).concat(ty.find || []))}
+      ${sec('Consejos', ty.tips)}
+      ${contextBlocks(lm)}
+      ${links ? `<details class="gsec gsrc"><summary>Fuentes de la guía</summary><ul class="src">${links}</ul></details>` : ''}`;
+  }
+
   function updateCoords(x, y) {
     const ll = map.latLon(x, y);
     const c = map.countyAt(x, y);
@@ -133,6 +227,7 @@
   function openSheet(sel) {
     const pl = placeOf(sel);
     if (!pl) return;
+    const same = state.selected && state.selected.kind === sel.kind && state.selected.id === sel.id;
     state.selected = sel;
     map.select(sel);
     if (!state.settings.hintSeen) { state.settings.hintSeen = true; save(); $('map-hint').hidden = true; }
@@ -150,32 +245,38 @@
               <span class="tag pink">${esc(cat.icon)} ${esc(p.category)}</span>
               <span class="tag cyan">${esc(countyName(p.county))}</span>
               <span class="tag ${verified ? 'ok' : 'warn'}">${verified ? '📍 Lugar GTADB ' + esc(p.anchor) : '≈ Posición aproximada'}</span>
+              ${p.status === 'var' ? '<span class="tag warn">Fuentes discrepan</span>' : ''}
             </div>
             <h3 id="poi-sheet-title" class="display sheet-title">${esc(p.title)}</h3>
             <p class="sheet-meta">${esc(p.district)} · <span class="mono cyan">x ${p.x} · y ${p.y}</span></p>
           </div>
           <button class="mini-x" data-action="close-sheet" aria-label="Cerrar">✕</button>
         </div>
-        <p class="sheet-desc">${esc(p.desc)}</p>
-        <div class="infobar"><span>⏱ <strong>${esc(p.trigger)}</strong></span><span class="amber">🏆 ${esc(p.reward)}</span></div>
-        <p class="claim">⚠ ${esc(p.claim)}. Ancla: ${esc(p.anchorName)}.</p>
+        <div class="infobar"><span>⏱ <strong>${esc(p.when)}</strong></span><span class="amber">🏆 ${esc(p.reward)}</span></div>
+        <section class="gsec gwhat"><h4>Qué es</h4><p>${esc(p.what)}</p></section>
+        ${sec('Qué puedes hacer', p.todo)}
+        ${sec('Qué puedes encontrar', p.find)}
+        ${p.reelId ? sec('Paso a paso', (D.reels.find((r) => r.id === p.reelId) || { steps: [] }).steps, 'gsteps') : ''}
+        ${contextBlocks(anchorLm(p))}
+        ${p.src && p.src.length ? `<details class="gsec gsrc"><summary>Fuentes</summary><ul class="src">${srcLinks(p.src)}</ul></details>` : ''}
+        <p class="claim">${esc(STATUS[p.status] ? STATUS[p.status][1] : '')} · Ubicación: ${esc(p.anchorName)}${verified ? ' (GTADB)' : ''}.</p>
         <div class="btn-row">
-          ${p.reelId ? `<button class="btn btn-ghost" data-action="open-reel" data-id="${esc(p.reelId)}">▶ Expediente</button>` : ''}
+          ${p.reelId ? `<button class="btn btn-ghost" data-action="open-reel" data-id="${esc(p.reelId)}">▶ Ver tarjeta</button>` : ''}
           ${gpsBtn}
           <button class="btn btn-ghost ${done ? 'is-on' : 'cyan'}" data-action="toggle-done" data-id="${esc(p.id)}">${done ? '✓ Descubierto' : 'Marcar descubierto'}</button>
         </div>`;
     } else {
       const lm = pl.ref, cat = D.gtadbCats[lm.cat] || D.gtadbCats.otr;
+      const ty = GU && GU.types[lm.type];
       const parts = lm.name.split(',').map((s) => s.trim());
       const seen = state.visited.has(lm.gid);
       card.innerHTML = `
         <div class="row-between">
           <div>
             <div class="tagrow">
-              <span class="tag cyan">${esc(cat.label)}</span>
+              <span class="tag cyan">${esc(ty && lm.type !== 'place' ? ty.label : lm.chars && lm.chars.length ? 'Contacto' : cat.label)}</span>
               ${lm.county ? `<span class="tag pink">${esc(countyName(lm.county))}</span>` : ''}
               ${lm.flags.includes('u') ? '<span class="tag warn">No confirmado</span>' : '<span class="tag ok">GTADB</span>'}
-              ${lm.flags.includes('d') ? '<span class="tag warn">Demolido/cambiado</span>' : ''}
               ${lm.flags.includes('e') ? '<span class="tag ok">Accesible</span>' : ''}
             </div>
             <h3 id="poi-sheet-title" class="display sheet-title">${esc(parts[0])}</h3>
@@ -183,11 +284,12 @@
           </div>
           <button class="mini-x" data-action="close-sheet" aria-label="Cerrar">✕</button>
         </div>
-        ${lm.real ? `<p class="sheet-desc">🌎 Inspirado en (mundo real, según GTADB): <strong>${esc(lm.real)}</strong></p>` : ''}
-        <p class="fine">Fuente: GTA VI Landmarks Data · ${esc(lm.gid)} · CC BY 4.0 (map.gtadb.org)</p>
+        ${GU ? guideBlocks(lm) : (lm.real ? `<p class="sheet-desc">🌎 Inspirado en (mundo real, según GTADB): <strong>${esc(lm.real)}</strong></p>` : '')}
+        <p class="fine">Lugar: GTA VI Landmarks Data · ${esc(lm.gid)} · CC BY 4.0 (map.gtadb.org).${GU ? ' ' + esc(GU.note) : ''}</p>
         <div class="btn-row">${gpsBtn}<button class="btn btn-ghost ${seen ? 'is-on' : 'cyan'}" data-action="toggle-visited" data-id="${esc(lm.gid)}">${seen ? '✓ Descubierto' : 'Marcar descubierto'}</button></div>`;
     }
     $('poi-sheet').hidden = false;
+    if (!same) card.scrollTop = 0;
   }
   function closeSheet() {
     state.selected = null;
@@ -306,8 +408,13 @@
 
   /* ------------------------------- Búsqueda ------------------------------- */
   const searchIndex = [];
-  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: `${p.category} · ${countyName(p.county)}`, color: CAT.get(p.category).color, glyph: CAT.get(p.category).glyph, hay: norm(`${p.title} ${p.district} ${p.desc} ${p.category}`), boost: 2 }));
-  map.landmarks.forEach((lm) => searchIndex.push({ sel: { kind: 'lm', id: lm.i }, name: lm.name.split(',')[0], meta: `${(D.gtadbCats[lm.cat] || D.gtadbCats.otr).label} · ${lm.name.split(',').slice(1).join(',').trim() || 'Leonida'}`, color: (D.gtadbCats[lm.cat] || D.gtadbCats.otr).color, glyph: (D.gtadbCats[lm.cat] || D.gtadbCats.otr).glyph, hay: norm(`${lm.name} ${lm.real}`), boost: lm.flags.includes('u') ? 0 : 1 }));
+  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: `${p.category} · ${countyName(p.county)}`, color: CAT.get(p.category).color, glyph: CAT.get(p.category).glyph, hay: norm(`${p.title} ${p.district} ${p.what} ${p.category}`), boost: 2 }));
+  map.landmarks.forEach((lm) => {
+    if (map.anchored.has(lm.gid)) return; // ya aparece como punto curado
+    const st = D.gtadbCats[lm.cat] || D.gtadbCats.otr;
+    const label = GU && lm.type && lm.type !== 'place' && lm.fn ? GU.types[lm.type].label : st.label;
+    searchIndex.push({ sel: { kind: 'lm', id: lm.i }, name: lm.name.split(',')[0], meta: `${label} · ${lm.name.split(',').slice(1).join(',').trim() || 'Leonida'}`, color: st.color, glyph: lm.glyph || st.glyph, hay: norm(`${lm.name} ${lm.real} ${lm.kw || ''}`), boost: (lm.flags.includes('u') ? 0 : 1) + (lm.fn ? 1 : 0) });
+  });
   const areaIndex = G.labels.districts.concat(G.labels.cities, G.labels.regions).filter((v, i, a) => a.findIndex((w) => w[0] === v[0]) === i)
     .map(([name, x, y]) => ({ area: true, name, x, y, hay: norm(name) }));
 
@@ -359,7 +466,7 @@
     el.dataset.sig = sig;
     el.innerHTML = active.length
       ? `<span class="txt"><strong class="pink">● ${active.length} activo${active.length === 1 ? '' : 's'}:</strong> ${active.map((r) => esc(r.title)).join(' · ')}</span><button class="pill pill-green" data-action="radar-active">Ver</button>`
-      : '<span class="txt muted">Ningún secreto activo ahora. Prueba las 02:30 con cielo despejado.</span>';
+      : '<span class="txt muted">Ningún secreto activo ahora. Prueba hacia las 02:00.</span>';
     if (state.tab === 'radar') renderRadar();
   }
 
@@ -367,9 +474,9 @@
   const ART = {
     dexter: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#140824"/><rect x="34" y="70" width="172" height="190" rx="8" fill="#2b081b" stroke="#ec4899" stroke-width="2.5"/><g stroke="#090514" stroke-width="5"><line x1="38" y1="98" x2="202" y2="98"/><line x1="38" y1="124" x2="202" y2="124"/><line x1="38" y1="150" x2="202" y2="150"/><line x1="38" y1="176" x2="202" y2="176"/><line x1="38" y1="202" x2="202" y2="202"/></g><rect x="84" y="148" width="72" height="14" rx="2" fill="#ec4899"/></svg>',
     silenthill: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#0d171f"/><circle cx="120" cy="155" r="95" fill="#2c3e44" opacity=".55"/><path d="M25,310 L90,115 L150,115 L215,310" stroke="#5b757d" stroke-width="3.5" fill="none"/><circle cx="120" cy="126" r="12" fill="#06090c"/><path d="M100,205 L106,142 L134,142 L140,205 Z" fill="#06090c"/></svg>',
-    garage: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#120b24"/><rect x="40" y="76" width="160" height="6" rx="3" fill="#22d3ee"/><polygon points="48,82 192,82 228,280 12,280" fill="#22d3ee" opacity=".1"/><path d="M36,225 L58,180 L102,164 L156,166 L198,198 L206,232 L32,232 Z" fill="#8b5cf6" stroke="#ec4899" stroke-width="2.5"/><circle cx="72" cy="232" r="18" fill="#090514" stroke="#22d3ee" stroke-width="3"/><circle cx="168" cy="232" r="18" fill="#090514" stroke="#22d3ee" stroke-width="3"/></svg>',
+    nest: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#0b1630"/><path d="M120,330 L104,120 L136,120 Z" fill="none" stroke="#475569" stroke-width="4"/><path d="M110,250 L130,200 M130,250 L110,200 M108,180 L132,150" stroke="#334155" stroke-width="3"/><circle cx="120" cy="70" r="5" fill="#ef4444"/><path d="M74,118 Q120,148 166,118 L158,104 Q120,124 82,104 Z" fill="#7c5a33"/><ellipse cx="102" cy="104" rx="11" ry="14" fill="#f472b6"/><ellipse cx="121" cy="100" rx="11" ry="14" fill="#22d3ee"/><ellipse cx="140" cy="104" rx="11" ry="14" fill="#fde047"/></svg>',
+    scoop: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#071a2b"/><path d="M40,40 L40,170 M40,48 L210,48 M160,48 L160,120" stroke="#f59e0b" stroke-width="5" fill="none"/><rect x="136" y="120" width="50" height="22" fill="#0ea5e9"/><rect x="18" y="210" width="104" height="44" fill="#ec4899"/><rect x="122" y="210" width="104" height="44" fill="#22d3ee"/><rect x="40" y="254" width="104" height="44" fill="#8b5cf6"/><rect x="144" y="254" width="90" height="44" fill="#f59e0b"/><text x="70" y="238" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="900" font-size="18">SCOOP</text></svg>',
     bigfoot: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#06261d"/><path d="M145,45 L125,115 L145,115 L120,185" stroke="#22d3ee" stroke-width="2.5" fill="none"/><circle cx="118" cy="132" r="16" fill="#05090c"/><path d="M84,265 L92,152 L144,152 L154,265 Z" fill="#05090c"/><circle cx="112" cy="130" r="2.5" fill="#f59e0b"/><circle cx="124" cy="130" r="2.5" fill="#f59e0b"/></svg>',
-    liberty: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#160f2e"/><rect x="115" y="135" width="10" height="195" fill="#241b36"/><rect x="30" y="96" width="180" height="58" rx="8" fill="#0a5c44" stroke="#f8fafc" stroke-width="2.5"/><text x="120" y="122" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="900" font-size="20">LIBERTY CITY</text><text x="120" y="141" text-anchor="middle" fill="#fde047" font-family="monospace" font-size="10">NORTH · ??? MI</text></svg>',
     ufo: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#061224"/><circle cx="120" cy="165" r="72" fill="#0e7490" opacity=".3"/><ellipse cx="120" cy="165" rx="54" ry="22" fill="#083344" stroke="#22d3ee" stroke-width="2.5"/><circle cx="120" cy="165" r="14" fill="#22d3ee" opacity=".7"/></svg>'
   };
 
@@ -385,7 +492,7 @@
     if (state.radarFilter === 'Activos') items = items.filter(reelActive);
     else if (state.radarFilter !== 'Todos') items = items.filter((r) => r.county === state.radarFilter);
     const grid = $('radar-grid');
-    if (!items.length) { grid.innerHTML = '<div class="panel muted small">No hay secretos activos con esta hora y clima. Ajusta el simulador ☀️ de la cabecera.</div>'; return; }
+    if (!items.length) { grid.innerHTML = '<div class="panel muted small">No hay secretos activos a esta hora. Ajusta el simulador ☀️ de la cabecera.</div>'; return; }
     grid.innerHTML = items.map((r) => {
       const act = reelActive(r), done = state.discovered.has(r.poiId);
       return `<button class="reel ${act ? 'is-active' : ''}" data-action="open-reel" data-id="${r.id}" aria-label="${esc(r.title)}">
@@ -403,13 +510,14 @@
       <div class="reel-hero">
         <span class="reel-art" aria-hidden="true">${ART[r.art] || ART.ufo}</span>
         <div class="over top"><span class="tag pink">${esc(countyName(r.county))}</span><button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button></div>
-        <div class="over bot"><span class="kicker cyan">Expediente viral</span><h3 class="display h2">${esc(r.title)}</h3></div>
+        <div class="over bot"><span class="kicker cyan">Easter egg · secreto</span><h3 class="display h2">${esc(r.title)}</h3></div>
       </div>
       <div class="modal-body">
-        <div class="infobar"><span class="muted">Ventana y clima</span><strong>${esc(r.windowLabel)}</strong></div>
+        <div class="infobar"><span class="muted">Cuándo</span><strong>${esc(r.windowLabel)}</strong></div>
         <p class="sheet-desc">${esc(r.summary)}</p>
         <ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-        <p class="claim">⚠ ${esc(p.claim)}. Ubicación anclada a: ${esc(p.anchorName)}.</p>
+        ${p.src && p.src.length ? `<details class="gsec gsrc"><summary>Fuentes</summary><ul class="src">${srcLinks(p.src)}</ul></details>` : ''}
+        <p class="claim">${esc(STATUS[p.status] ? STATUS[p.status][1] : '')} · Ubicación: ${esc(p.anchorName)}.</p>
         <div class="btn-row">
           <button class="btn btn-grad" data-action="goto" data-kind="poi" data-id="${esc(r.poiId)}" data-route="1">🧭 Ver en mapa + GPS</button>
           <button class="btn btn-ghost ${done ? 'is-on' : 'cyan'}" data-action="toggle-done" data-id="${esc(r.poiId)}" data-reel="${esc(r.id)}">${done ? '✓ Descubierto' : 'Marcar descubierto'}</button>
@@ -493,23 +601,21 @@
     reader.readAsText(file);
   }
 
-  /* ============================ Base de datos ============================ */
+  /* ============================ Guía de consulta ============================ */
   function renderBase() {
-    setSegment('[data-action="base-cat"]', 'cat', state.baseCat);
-    $('compare-count').textContent = state.compare.length;
+    if (!D.catalog[state.baseCat]) state.baseCat = D.catalogTabs[0][0];
+    $('base-tabs').innerHTML = D.catalogTabs.map(([k, label]) => `<button class="seg-btn ${k === state.baseCat ? 'is-on' : ''}" data-action="base-cat" data-cat="${k}" role="radio" aria-checked="${k === state.baseCat}">${esc(label)}</button>`).join('');
     $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it) => {
-      const sel = state.compare.includes(it.id);
-      return `<article class="db-card ${sel ? 'is-sel' : ''}">
+      const go = it.poiId && POI.has(it.poiId)
+        ? `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(it.poiId)}" data-route="1">🧭 Ver en mapa</button>`
+        : it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver zona (≈ ${esc(it.at.label)})</button>` : '';
+      return `<article class="db-card">
         <div class="row-between"><div><span class="kicker cyan">${esc(it.subtitle)}</span><h3 class="db-name">${esc(it.name)}</h3></div><span class="price">${esc(it.price)}</span></div>
-        <p class="fine">📍 ${esc(it.spawn)}</p>
-        ${it.stats.map(([l, v]) => `<div class="stat-row"><div class="stat-head"><span>${esc(l)}</span><b>${v}</b></div><div class="bar-track"><div class="bar-fill" data-w="${v}"></div></div></div>`).join('')}
-        <div class="btn-row">
-          <button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(it.poiId)}" data-route="1">🧭 Ver en mapa</button>
-          <button class="btn ${sel ? 'btn-grad' : 'btn-ghost cyan'}" data-action="compare" data-id="${esc(it.id)}" aria-pressed="${sel}">${sel ? '✓ Elegido' : '⚖️ Comparar'}</button>
-        </div>
+        <dl class="facts">${it.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${it.src && it.src.length ? `<details class="gsec gsrc"><summary>Fuentes</summary><ul class="src">${srcLinks(it.src)}</ul></details>` : ''}
+        ${go ? `<div class="btn-row">${go}</div>` : ''}
       </article>`;
     }).join('');
-    paintBars($('base-grid'));
 
     const counts = {};
     map.landmarks.forEach((l) => { counts[l.cat] = (counts[l.cat] || 0) + 1; });
@@ -517,35 +623,6 @@
     $('gtadb-stats').innerHTML = Object.entries(D.gtadbCats).filter(([k]) => counts[k]).sort((a, b) => counts[b[0]] - counts[a[0]])
       .map(([k, v]) => `<button class="bar" data-action="lm-cat-go" data-cat="${k}"><div class="bar-head"><b>${esc(v.label)}</b><span class="muted">${counts[k]}</span></div><div class="bar-track"><div class="bar-fill" data-w="${Math.round((counts[k] / max) * 100)}" data-c="${v.color}"></div></div></button>`).join('');
     paintBars($('gtadb-stats'));
-  }
-  function toggleCompare(id) {
-    const i = state.compare.indexOf(id);
-    if (i >= 0) state.compare.splice(i, 1);
-    else { if (state.compare.length >= 2) state.compare.shift(); state.compare.push(id); }
-    renderBase();
-    if (state.compare.length === 2) openCompare();
-  }
-  function openCompare() {
-    const items = D.catalog[state.baseCat] || [];
-    const a = items.find((i) => i.id === state.compare[0]), b = items.find((i) => i.id === state.compare[1]);
-    if (!a || !b) { toast('Elige 2 tarjetas con ⚖️ para comparar'); return; }
-    const card = $('compare-card');
-    card.innerHTML = `<div class="modal-body">
-      <div class="row-between"><span class="kicker cyan">⚖️ Comparativa lado a lado</span><button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button></div>
-      <div class="cmp-grid">
-        <div class="panel"><p class="db-name">${esc(a.name)}</p><p class="mono pink fine">${esc(a.price)}</p></div>
-        <div class="panel"><p class="db-name">${esc(b.name)}</p><p class="mono cyan fine">${esc(b.price)}</p></div>
-      </div>
-      ${a.stats.map(([l, va], k) => {
-        const vb = b.stats[k] ? b.stats[k][1] : 0;
-        return `<div class="stat-row"><div class="stat-head"><b class="pink">${va}${va > vb ? ' ▲' : ''}</b><span>${esc(l)}</span><b class="cyan">${vb > va ? '▲ ' : ''}${vb}</b></div>
-          <div class="cmp-grid"><div class="bar-track cmp-l"><div class="bar-fill" data-w="${va}"></div></div><div class="bar-track cmp-r"><div class="bar-fill" data-w="${vb}"></div></div></div></div>`;
-      }).join('')}
-      <p class="fine warn-inline">Valores ilustrativos, no oficiales.</p>
-      <button class="btn btn-grad btn-block" data-action="close-modal">Cerrar comparativa</button>
-    </div>`;
-    paintBars(card);
-    openModal('compare-modal');
   }
 
   /* ============================ Navegación ============================ */
@@ -570,7 +647,7 @@
     const f = $(id).querySelector('button');
     if (f) f.focus({ preventScroll: true });
   }
-  const MODALS = ['reel-modal', 'compare-modal', 'reset-modal', 'filter-modal', 'info-modal', 'cluster-modal'];
+  const MODALS = ['reel-modal', 'reset-modal', 'filter-modal', 'info-modal', 'cluster-modal'];
   function closeModals() {
     MODALS.forEach((id) => { $(id).hidden = true; });
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -653,16 +730,16 @@
         jumpTo(sel, sel.kind === 'lm' ? 0.6 : 0.45, t.dataset.route === '1');
         break;
       }
-      case 'goto-area': $('search-results').hidden = true; $('map-search').value = ''; runSearch(''); map.flyTo(+t.dataset.x, +t.dataset.y, 0.3); break;
+      case 'goto-area':
+        closeModals(); switchTab('mapa'); $('search-results').hidden = true; $('map-search').value = ''; runSearch('');
+        requestAnimationFrame(() => map.flyTo(+t.dataset.x, +t.dataset.y, 0.3)); break;
       case 'radar-filter': state.radarFilter = t.dataset.f; renderRadar(); break;
       case 'check-status': state.checkStatus = t.dataset.status; setSegment('[data-action="check-status"]', 'status', state.checkStatus); renderChecklist(); break;
       case 'export': exportJson(); break;
       case 'ask-reset': openModal('reset-modal'); break;
       case 'do-reset': state.discovered.clear(); state.visited.clear(); save(); syncAll(); closeModals(); toast('Progreso reiniciado al 0%'); break;
       case 'close-modal': closeModals(); break;
-      case 'base-cat': state.baseCat = t.dataset.cat; state.compare = []; renderBase(); break;
-      case 'compare': toggleCompare(id); break;
-      case 'open-compare': openCompare(); break;
+      case 'base-cat': state.baseCat = t.dataset.cat; renderBase(); break;
       case 'lm-cat-go':
         state.settings.lmCat = t.dataset.cat; state.settings.gtadb = true; save(); applyMapFilters(); switchTab('mapa'); map.fitAll();
         toast(`Capa GTADB: ${D.gtadbCats[t.dataset.cat].label}`); break;

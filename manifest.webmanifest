@@ -1,7 +1,7 @@
 {
   "name": "Vice Hub — Guía independiente de GTA VI",
   "short_name": "Vice Hub",
-  "description": "Guía independiente y no oficial creada por fans: mapa de Leonida, secretos, checklist 100% y base de datos. Sin afiliación con Rockstar Games ni Take-Two Interactive.",
+  "description": "Guía independiente y no oficial creada por fans: mapa de Leonida con guía de cada lugar, easter eggs, checklist 100% y garajes. Sin afiliación con Rockstar Games ni Take-Two Interactive.",
   "id": "./",
   "start_url": "./#mapa",
   "scope": "./",

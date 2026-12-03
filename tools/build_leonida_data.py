@@ -41,14 +41,15 @@ COUNTIES = [  # índice 1..5 en la rejilla
 
 CATS = [  # (código, etiquetas GTADB)
     ("arm", {"#guns"}),
-    ("gar", {"#modshop", "#pay'n'spray"}),
+    ("gar", {"#modshop", "#pay'n'spray", "#carwash", "#garage"}),
     ("ref", {"#safehouse"}),
     ("tra", {"#airport", "#train", "#metro", "#metromover", "#bus", "#marina", "transportation"}),
-    ("srv", {"#gas", "#hospital", "#police", "#jail", "government", "public"}),
-    ("oci", {"#racetrack", "#nightclub", "#stripclub", "#bar", "#tennis", "#gym", "leisure", "events"}),
+    ("srv", {"#gas", "#hospital", "#police", "#jail", "#bank", "#airbase", "government", "public"}),
+    ("oci", {"#racetrack", "#nightclub", "#stripclub", "#bar", "#tennis", "#volleyball", "#gym", "#golf",
+             "#ferriswheel", "#blimp", "leisure", "events"}),
     ("com", {"#food", "#fastfood", "#ice", "#drinks", "restaurant"}),
-    ("tie", {"#clothes", "#shoes", "#supermarket", "#electronics", "#jewels", "#liquor",
-             "#tattoos", "#hair", "#vendor", "retail", "supermarket"}),
+    ("tie", {"#clothes", "#clothing", "#shoes", "#supermarket", "#electronics", "#jewels", "#diamonds", "#liquor",
+             "#tattoos", "#hair", "#vendor", "#fence", "#pharmacy", "#bikeshop", "retail", "supermarket"}),
     ("hot", {"hotel"}),
     ("nat", {"natural", "landmark", "#landmark", "#curiosity", "#sculpture", "point-of-interest"}),
     ("res", {"residential"}),
@@ -70,6 +71,33 @@ KEYWORDS = [
     ("ind", r"warehouse|factory|plant|industrial|offices?|construction|depot|yard|storage|power|substation|refinery|mill|tanks?|recycling|junkyard|scrapyard|quarry|farm|hangar|distribution|radio mast|antenna"),
 ]
 KEYWORDS = [(code, re.compile(r"\b(" + rx + r")\b", re.I)) for code, rx in KEYWORDS]
+
+
+# Nombre provisional (propio de Vice Hub) para lugares sin nombre en GTADB ("?, Zona")
+# que sí tienen una función en el juego (etiqueta # o personaje @).
+UNNAMED = {
+    "#supermarket": "Supermercado", "#marina": "Marina", "#hair": "Peluquería", "#vendor": "Puesto ambulante",
+    "#fence": "Casa de empeños", "#gas": "Gasolinera", "#clothes": "Tienda de ropa", "#shoes": "Zapatería",
+    "#food": "Restaurante", "#fastfood": "Comida rápida", "#modshop": "Taller de tuning", "#tattoos": "Estudio de tatuajes",
+    "#tennis": "Pista de tenis", "#landmark": "Lugar emblemático", "#police": "Comisaría", "#metromover": "Estación de Metro Mover",
+    "#metro": "Estación de metro", "#racetrack": "Circuito", "#train": "Estación de tren", "#pay'n'spray": "Pay 'n' Spray",
+    "#electronics": "Tienda de electrónica", "#bar": "Bar", "#guns": "Armería",
+}
+
+
+def fn_tags(tags):
+    """Etiquetas de función (#tienda) y de personaje (@nombre) de GTADB, sin las internas (//)."""
+    return [t for t in tags if (t.startswith("#") or t.startswith("@")) and len(t) > 1]
+
+
+def unnamed_label(fn):
+    for t in fn:
+        if t in UNNAMED:
+            return UNNAMED[t] + " sin nombre"
+    for t in fn:
+        if t.startswith("@"):
+            return "Lugar de " + t[1:].capitalize()
+    return None
 
 
 def categorize(tags, name=""):
@@ -311,13 +339,20 @@ def main(lm_path, labels_path, out_path, mask_path=None):
     named = []
     for k, v in pts:
         name = (v[0] or "").strip()
-        if not name or name.startswith("?"):
-            continue
         tags = v[6] or []
-        flags = ("u" if "unconfirmed" in tags else "") + ("d" if "demolished" in tags else "") + (
-            "e" if "enterable" in tags else "")
+        fn = fn_tags(tags)
+        flags = ""
+        if not name or name.startswith("?"):
+            label = unnamed_label(fn)
+            if not label:
+                continue
+            # "?, Route 1, Key Lento" -> "Peluquería sin nombre, Route 1, Key Lento"
+            name = label + name.lstrip("?").rstrip()
+            flags += "n"
+        # "demolished"/"closed" en GTADB se refieren al edificio REAL, no al juego: no se usan.
+        flags += ("u" if "unconfirmed" in tags else "") + ("e" if "enterable" in tags else "")
         real = (v[3] or "").split(",")[0].strip()
-        named.append([k, name, round(v[1][0]), round(v[1][1]), categorize(tags, name), flags, real])
+        named.append([k, name, round(v[1][0]), round(v[1][1]), categorize(tags, name), flags, real, " ".join(fn)])
     named.sort(key=lambda r: int(r[0][1:]))
 
     def lab(lst):
@@ -328,7 +363,7 @@ def main(lm_path, labels_path, out_path, mask_path=None):
             "source": "GTA VI Landmarks Data (CC BY 4.0) — https://map.gtadb.org",
             "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
             "via": SRC_COMMIT,
-            "changes": "Recorte de campos, categorías propias (etiquetas + palabras clave del nombre); costa (teselas Yanis V18), condados y rejilla GPS derivados (estimación).",
+            "changes": "Recorte de campos, categorías propias (etiquetas + palabras clave del nombre), nombre provisional para lugares sin nombre con función en el juego; costa (teselas Yanis V18), condados y rejilla GPS derivados (estimación).",
             "landmarks": len(named),
             "pointsUsedForCoast": int(len(XY)),
             "latLonFitMedianErrorKm": round(err_km, 1),
@@ -340,12 +375,12 @@ def main(lm_path, labels_path, out_path, mask_path=None):
         "latLon": [[round(float(c), 10) for c in row] for row in coef.T.tolist()],
         "labels": {"regions": lab(labels["regions"]), "cities": lab(labels["cities"]),
                    "districts": lab(labels["districts"])},
-        "landmarks": [r[1:] + [r[0]] for r in named],
+        "landmarks": [r[1:7] + [r[0], r[7]] for r in named],
     }
     js = ("/* Generado por tools/build_leonida_data.py — NO EDITAR A MANO.\n"
           " * Datos: GTA VI Landmarks Data (CC BY 4.0) — https://map.gtadb.org (GTADB.org y colaboradores).\n"
           " * Cambios: recorte/categorización; costa, condados y rejilla GPS derivados (estimación comunitaria).\n"
-          " * landmarks: [nombre, x, y, categoría, flags(u=no confirmado,d=demolido,e=accesible), referencia real, id GTADB]\n */\n"
+          " * landmarks: [nombre, x, y, categoría, flags(u=no confirmado,e=accesible,n=sin nombre en GTADB), referencia real, id GTADB, etiquetas de función/personaje]\n */\n"
           "window.LEONIDA_GEO = " + json.dumps(geo, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(out_path, "w", encoding="utf-8").write(js)
     print("landmarks", len(named), "land rings", len(land), "county rings", [len(p) for p in county_polys],

@@ -18,8 +18,16 @@ sus respectivos propietarios.
   - Agua recoloreada de azul a turquesa (mapa de degradado por luminancia) y océano profundo uniforme.
   - Eliminadas la leyenda/créditos incrustados y la barra de escala (sustituidas por agua); los
     créditos se muestran en la app (chip «MAPA» y pie del mapa).
-  - Recodificación a WebP (calidad 72) y omisión de las teselas que solo contienen océano:
-    se publican 5.015 teselas (~10 MB).
+  - Agua detectada con una máscara más estricta (azul claramente dominante sobre rojo y verde) para
+    no teñir tejados ni piscinas azules.
+  - **Nivel extra de detalle (z6, 2 px por unidad) generado por superresolución ×4** de las teselas
+    z5 con el modelo *Real-ESRGAN realesr-animevideov3* (SRVGGNetCompact, © Xintao Wang et al.,
+    [BSD-3-Clause](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE)), ejecutado solo en
+    la generación (`tools/srvgg.py` + `onnxruntime`, MIT). Los pesos se cargan con un deserializador
+    restringido propio (`tools/pthload.py`, sin `pickle` arbitrario) y **no** se publican; la web
+    solo sirve las imágenes resultantes. El z5 publicado se obtiene reduciendo esa salida.
+  - Recodificación a WebP y omisión de las teselas que solo contienen océano:
+    se publican __TILES__ teselas (__MB__ MB), niveles 0–6.
   - Se deriva una máscara tierra/agua (rejilla de 80 u) que alimenta la costa y el GPS.
 - Las teselas se sirven desde este mismo sitio (`./tiles/`); la app no hace peticiones a gtadb.org.
 
@@ -30,8 +38,12 @@ sus respectivos propietarios.
   datos CC BY 4.0) y `github.com/EmilienGriffon/leonida-map` @ `a2857d8` (`markers/place-labels.json`,
   mismos datos GTADB bajo CC BY 4.0).
 - **Cambios realizados** (`tools/build_leonida_data.py`):
-  - Se conservan los 1.888 lugares con nombre y coordenadas; se recortan campos
-    (nombre, x, y, categoría, estado, referencia real, id).
+  - Se conservan los 1.888 lugares con nombre y coordenadas y 54 lugares sin nombre que tienen una
+    función en el juego (tienda, perista, personaje…), con un nombre provisional propio
+    («Peluquería sin nombre, Key Lento»). Se recortan campos (nombre, x, y, categoría, estado,
+    referencia real, id, etiquetas de función `#…` y de personaje `@…`).
+  - Las etiquetas `demolished`/`closed` de GTADB describen el edificio **real** que inspira cada
+    lugar, no el juego: ya no se usan para atenuar marcadores.
   - Las etiquetas originales (y, si faltan, palabras clave del nombre) se agrupan en categorías
     propias (armerías, talleres, transporte, residencial, industria…).
   - **Los límites de condado y la rejilla GPS NO están en el dataset:** se derivan de la máscara
@@ -49,12 +61,27 @@ de GTADB: del resto no se ha copiado código, imágenes, iconos ni datos (repite
 dependen de servicios externos o contienen secretos/botín sin fuente verificable). Las teselas
 «day» (capturas del juego) y las de GTA V no se usan.
 
-## Contenido propio (estimación comunitaria)
+## Guía de lugares (`data/leonida-guide.js`, `data/leonida-data.js`)
 
-Secretos, horarios, clima de activación, recompensas, precios y estadísticas de
-vehículos/armas/propiedades son contenido ilustrativo o rumores comunitarios **no confirmados
-oficialmente**. Cada punto curado indica a qué lugar de GTADB está anclado. Los iconos del mapa
-son trazados SVG propios.
+Textos **propios** de Vice Hub, en español, que resumen datos de juego (qué es cada tipo de lugar,
+qué se puede hacer, qué se encuentra, personajes, precios de garajes, requisitos del 100 %…)
+publicados por medios y guías tras el lanzamiento (19-11-2026). No se ha copiado texto, imagen ni
+tabla de ninguna fuente: solo se recogen hechos, y cada ficha enlaza las suyas. Fuentes consultadas
+(lista completa con enlaces en `LEONIDA_GUIDE.src`): GameSpot, Insider Gaming, Beebom, DualShockers,
+Fextralife Wiki, Dexerto, ComicBook, Sportskeeda, GTA Side, The Tech Basket, Found in
+Leonida, GTABase, Game Rant, Mobalytics, iGeeksBlog, PowerPyx, GamesRadar, KeenGamer,
+Athlon Sports, Gfinity, Tech4Gamers, Output Lag, Grand Heists, Space4Games, MetaForge,
+AlcastHQ, TechWiser, GTA6.house, GTA Playbook, SVG, games.gg, MMO Culture,
+Dot Esports, GTA Boss, The Games Wiki, Nerd Snack, GTA6 Land, HotCars, gta.guide, FinalBoss,
+GTA VI Tracker y GameLeap.
+
+- Cuando las fuentes discrepan (precios de garajes, ubicación de algún easter egg, horarios) se
+  indica en la ficha (`status: 'var'` / «Las fuentes discrepan»); las posiciones que no están
+  en GTADB se marcan como aproximadas.
+- Los rumores previos al lanzamiento de versiones anteriores (cartel a Liberty City, garaje secreto,
+  luces bajo Lake Leonida…) se han **eliminado** al no aparecer en ninguna fuente posterior.
+- Los datos pueden cambiar con parches del juego. Los iconos del mapa y las ilustraciones de las
+  tarjetas son trazados SVG propios.
 
 ## Tipografías
 

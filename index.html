@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <title>Vice Hub — Guía independiente de GTA VI</title>
-  <meta name="description" content="Guía independiente y no oficial creada por fans: mapa interactivo de Leonida, secretos con hora y clima, checklist 100% y base de datos. Sin afiliación con Rockstar Games ni Take-Two Interactive." />
+  <meta name="description" content="Guía independiente y no oficial creada por fans: mapa interactivo de Leonida con guía de cada lugar (qué es, qué hacer, qué encontrar), easter eggs, checklist 100% y guía de garajes. Sin afiliación con Rockstar Games ni Take-Two Interactive." />
   <meta name="theme-color" content="#090514" />
   <meta name="color-scheme" content="dark" />
 
@@ -29,6 +29,7 @@
   <script defer src="./data/leonida-geo.js"></script>
   <script defer src="./data/leonida-tiles.js"></script>
   <script defer src="./data/leonida-data.js"></script>
+  <script defer src="./data/leonida-guide.js"></script>
   <script defer src="./js/map-engine.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
@@ -206,8 +207,8 @@
     <section id="tab-radar" class="tab tab-page" aria-label="Radar de secretos" hidden>
       <div class="panel hero">
         <span class="kicker pink">Mapa de Leonida · Radar de secretos</span>
-        <h1 class="display h1">CINCO CONDADOS, <span class="grad-text">UN SECRETO EN CADA UNO.</span></h1>
-        <p class="muted small">Toca una tarjeta para ver los pasos y trazar la ruta GPS. <span class="warn-inline">⚠ Rumores comunitarios no confirmados.</span></p>
+        <h1 class="display h1">EASTER EGGS <span class="grad-text">Y SECRETOS DE LEONIDA.</span></h1>
+        <p class="muted small">Toca una tarjeta para ver los pasos, las fuentes y trazar la ruta GPS. <span class="warn-inline">⚠ Hallazgos de la comunidad tras el lanzamiento: algunos detalles varían entre fuentes.</span></p>
       </div>
       <div id="radar-filters" class="chip-row" role="toolbar" aria-label="Filtros del radar"></div>
       <div id="radar-grid" class="reel-grid"></div>
@@ -250,20 +251,15 @@
     </section>
 
     <!-- ================= BASE DE DATOS ================= -->
-    <section id="tab-base" class="tab tab-page" aria-label="Base de datos" hidden>
+    <section id="tab-base" class="tab tab-page" aria-label="Guía de consulta" hidden>
       <div class="row-between">
         <div>
-          <span class="kicker pink">Arsenal & garaje</span>
-          <h2 class="display h2">Base de datos</h2>
+          <span class="kicker pink">Garajes · 100 % · equipo</span>
+          <h2 class="display h2">Guía de consulta</h2>
         </div>
-        <button class="btn btn-ghost cyan" data-action="open-compare">⚖️ Comparar (<span id="compare-count">0</span>/2)</button>
       </div>
-      <p class="fine warn-inline">⚠ Precios y estadísticas ilustrativos, no oficiales. Toca ⚖️ en dos tarjetas para compararlas.</p>
-      <div class="seg seg-full" role="radiogroup" aria-label="Catálogo">
-        <button class="seg-btn is-on" data-action="base-cat" data-cat="vehiculos" role="radio" aria-checked="true">Vehículos</button>
-        <button class="seg-btn" data-action="base-cat" data-cat="armas" role="radio" aria-checked="false">Armas</button>
-        <button class="seg-btn" data-action="base-cat" data-cat="propiedades" role="radio" aria-checked="false">Propiedades</button>
-      </div>
+      <p class="fine warn-inline">⚠ Datos resumidos de guías y medios (enlazados en cada tarjeta). Los precios varían entre fuentes y pueden cambiar con parches.</p>
+      <div id="base-tabs" class="seg seg-full" role="radiogroup" aria-label="Sección de la guía"></div>
       <div id="base-grid" class="card-grid"></div>
       <div class="panel">
         <span class="kicker cyan">Capa abierta GTADB</span>
@@ -290,13 +286,12 @@
     </button>
     <button class="tab-btn" data-action="tab" data-tab="base">
       <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></svg>
-      <span>Base</span>
+      <span>Guía</span>
     </button>
   </nav>
 
   <!-- ================= MODALES ================= -->
   <div id="reel-modal" class="modal" hidden><div id="reel-card" class="modal-card" role="dialog" aria-modal="true"></div></div>
-  <div id="compare-modal" class="modal" hidden><div id="compare-card" class="modal-card" role="dialog" aria-modal="true"></div></div>
   <div id="reset-modal" class="modal" hidden>
     <div class="modal-card pad" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
       <h3 id="reset-title" class="display h2">¿Reiniciar progreso al 0%?</h3>
@@ -354,9 +349,10 @@
         <button class="mini-x" data-action="close-modal" aria-label="Cerrar">✕</button>
       </div>
       <p class="sheet-desc"><strong>Mapa base:</strong> «Yanis — GTA VI Community Map V18», reconstrucción comunitaria publicada como <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Map Tiles</a> © gtadb.org y todos sus colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
-      <p class="fine">Cambios: agua recoloreada, leyenda y barra de escala eliminadas, recodificación WebP y omisión de teselas de océano. Costa, condados y rejilla GPS derivados (estimación).</p>
+      <p class="fine">Cambios: agua recoloreada, leyenda y barra de escala eliminadas, nivel de detalle extra (z6) generado con superresolución Real-ESRGAN, recodificación WebP y omisión de teselas de océano. Costa, condados y rejilla GPS derivados (estimación).</p>
       <p class="sheet-desc"><strong>Lugares:</strong> <span id="info-lm-count">—</span> puntos de GTA VI Landmarks Data © gtadb.org y colaboradores, CC BY 4.0.</p>
-      <p class="claim">⚠ No es el mapa oficial del juego: geografía, nombres y secretos son estimaciones comunitarias. Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.</p>
+      <p class="sheet-desc"><strong>Guía:</strong> textos propios de Vice Hub resumidos de guías y medios publicados tras el lanzamiento; cada ficha enlaza sus fuentes. Precios y recuentos pueden cambiar con parches.</p>
+      <p class="claim">⚠ No es el mapa oficial del juego: la geografía es una reconstrucción comunitaria y la guía resume fuentes de terceros que pueden discrepar. Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.</p>
       <button class="btn btn-grad btn-block" data-action="close-modal">Entendido</button>
     </div>
   </div>
@@ -367,7 +363,7 @@
   <template id="legal-template">
     <p><strong>Vice Hub</strong> es una guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive. Grand Theft Auto y Leonida son marcas de sus propietarios.</p>
     <p>Mapa base: «Yanis — GTA VI Community Map V18» (<a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Map Tiles</a>) y lugares: GTA VI Landmarks Data, © GTADB.org y colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Cambios: recoloreado y recorte de teselas, categorización, costa y condados derivados (estimación).</p>
-    <p>Secretos, horarios, recompensas, precios y estadísticas: estimaciones comunitarias / ilustrativas.</p>
+    <p>Guía: textos propios resumidos de medios y guías de la comunidad (enlazados en cada ficha). Precios y recuentos pueden variar entre fuentes y con parches.</p>
   </template>
 </body>
 </html>
