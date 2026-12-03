@@ -1,0 +1,27 @@
+{
+  "name": "Vice Hub — Guía independiente de GTA VI",
+  "short_name": "Vice Hub",
+  "description": "Guía independiente y no oficial creada por fans: mapa de Leonida, secretos, checklist 100% y base de datos. Sin afiliación con Rockstar Games ni Take-Two Interactive.",
+  "id": "./",
+  "start_url": "./#mapa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "lang": "es",
+  "dir": "ltr",
+  "theme_color": "#090514",
+  "background_color": "#090514",
+  "categories": ["games", "entertainment", "navigation"],
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Checklist 100%", "url": "./#checklist", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Radar de secretos", "url": "./#radar", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

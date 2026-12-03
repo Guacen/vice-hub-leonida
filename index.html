@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vice Hub — Guía independiente de GTA VI</title>
+  <meta name="description" content="Guía independiente y no oficial creada por fans: mapa interactivo de Leonida, secretos con hora y clima, checklist 100% y base de datos. Sin afiliación con Rockstar Games ni Take-Two Interactive." />
+  <meta name="theme-color" content="#090514" />
+  <meta name="color-scheme" content="dark" />
+
+  <!-- iOS / PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vice Hub" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- Tipografías (opcionales: hay fallback de sistema y se cachean offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,800;1,900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="./data/leonida-geo.js"></script>
+  <script defer src="./data/leonida-data.js"></script>
+  <script defer src="./js/map-engine.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <!-- ================= PANTALLA DE INICIO + AVISO LEGAL ================= -->
+  <div id="splash" class="splash" role="dialog" aria-modal="true" aria-labelledby="splash-title" hidden>
+    <div class="splash-card">
+      <svg class="splash-logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#vh-logo" /></svg>
+      <h1 id="splash-title" class="display">VICE<span class="grad-text">HUB</span></h1>
+      <p class="splash-tag">Mapa de Leonida · Secretos · Checklist 100%</p>
+      <p class="legal-box">
+        <strong>Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.</strong>
+        Grand Theft Auto, GTA VI y Leonida son marcas de sus respectivos propietarios.
+        Los secretos, horarios y recompensas son <em>estimaciones comunitarias</em> no confirmadas.
+      </p>
+      <p class="splash-credit">Lugares y coordenadas: GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org</p>
+      <button class="btn btn-grad btn-block" data-action="close-splash">Entrar a Leonida</button>
+    </div>
+  </div>
+
+  <!-- ================= CABECERA ================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="brand" data-action="tab" data-tab="mapa" aria-label="Vice Hub, ir al mapa">
+        <span class="brand-mark">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="vhGrad" x1="8" y1="10" x2="56" y2="54" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#8b5cf6" /><stop offset=".5" stop-color="#ec4899" /><stop offset="1" stop-color="#f59e0b" />
+              </linearGradient>
+              <g id="vh-logo">
+                <circle cx="33" cy="23" r="12" fill="#f59e0b" opacity=".9" />
+                <path d="M9 14H22L32 39L42 14H55L37.5 52H26.5L9 14Z" fill="url(#vhGrad)" />
+              </g>
+            </defs>
+            <use href="#vh-logo" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="display brand-name">VICE<span class="grad-text">HUB</span></span>
+          <span class="brand-sub">Guía no oficial · Leonida</span>
+        </span>
+      </button>
+
+      <div class="topbar-actions">
+        <button id="btn-weather" class="hud-chip hud-cyan" data-action="toggle-weather" aria-expanded="false" aria-controls="weather-drawer">
+          <span id="hud-weather-emoji" aria-hidden="true">☀️</span>
+          <span class="hud-stack">
+            <span id="hud-clock" class="mono hud-clock">02:30</span>
+            <span id="hud-active" class="hud-active">0 activos</span>
+          </span>
+        </button>
+        <button class="hud-chip hud-pink mono" data-action="tab" data-tab="checklist" aria-label="Progreso total">
+          🏆 <span id="hud-pct">0%</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Reloj y clima de Leonida -->
+    <div id="weather-drawer" class="drawer" hidden>
+      <div class="drawer-inner">
+        <div class="row-between">
+          <div>
+            <span class="kicker cyan">Telemetría de Leonida</span>
+            <h2 class="display h3">Simulador de hora y clima</h2>
+          </div>
+          <button id="btn-live-clock" class="pill pill-green" data-action="toggle-live" aria-pressed="true">
+            <span class="dot-live" aria-hidden="true"></span><span id="live-label">1 s = 1 min · ON</span>
+          </button>
+        </div>
+        <label class="slider-label" for="time-slider">
+          <span>Hora en Leonida</span><span id="clock-detail" class="mono cyan">02:30 AM · Despejado</span>
+        </label>
+        <input id="time-slider" class="slider" type="range" min="0" max="1439" value="150" />
+        <div class="seg-grid3" role="radiogroup" aria-label="Clima">
+          <button class="seg-btn is-on" data-action="weather" data-weather="Despejado" role="radio" aria-checked="true">☀️ Despejado</button>
+          <button class="seg-btn" data-action="weather" data-weather="Niebla" role="radio" aria-checked="false">🌫️ Niebla</button>
+          <button class="seg-btn" data-action="weather" data-weather="Tormenta" role="radio" aria-checked="false">⛈️ Tormenta</button>
+        </div>
+        <div id="active-list" class="active-list"></div>
+        <p class="fine">Simulación: la ventana horaria y el clima de cada secreto son estimaciones comunitarias.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= MAPA ================= -->
+    <section id="tab-mapa" class="tab tab-map" aria-label="Mapa de Leonida">
+      <div id="map-wrap" class="map-wrap">
+        <canvas id="map-canvas" aria-label="Mapa interactivo de Leonida" role="img"></canvas>
+
+        <div class="map-hud-top">
+          <div class="map-row">
+            <div class="seg" role="radiogroup" aria-label="Estilo de mapa">
+              <button class="seg-btn is-on" data-action="map-style" data-style="tactical" role="radio" aria-checked="true">Táctico</button>
+              <button class="seg-btn" data-action="map-style" data-style="satellite" role="radio" aria-checked="false">Satélite</button>
+              <button class="seg-btn" data-action="map-style" data-style="radar" role="radio" aria-checked="false">Radar</button>
+            </div>
+            <button id="btn-fog" class="chip" data-action="toggle-fog" aria-pressed="false" title="Niebla de guerra: solo se revela lo descubierto">🌫️ Niebla</button>
+          </div>
+
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input id="map-search" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+                   placeholder="Buscar secreto o lugar (1.500+ lugares)…" aria-label="Buscar en el mapa" aria-controls="search-results" />
+            <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+          </div>
+
+          <div id="county-bar" class="chip-row" role="toolbar" aria-label="Condados"></div>
+          <div id="cat-bar" class="chip-row" role="toolbar" aria-label="Categorías"></div>
+        </div>
+
+        <div class="map-zoom">
+          <button class="icon-btn" data-action="zoom-in" aria-label="Acercar">+</button>
+          <button class="icon-btn" data-action="zoom-out" aria-label="Alejar">−</button>
+          <button class="icon-btn pink" data-action="reset-view" aria-label="Ver toda Leonida">⌖</button>
+          <button class="icon-btn" data-action="locate-player" aria-label="Centrar en el jugador">◎</button>
+        </div>
+
+        <div class="map-hud-bottom">
+          <canvas id="minimap" class="minimap" width="96" height="128" aria-label="Minimapa: toca para mover la cámara"></canvas>
+          <div class="map-hud-cards">
+            <div id="gps-card" class="gps-card" hidden>
+              <div class="row-between">
+                <span class="kicker pink"><span class="dot-live pink" aria-hidden="true"></span> GPS activo</span>
+                <button class="mini-x" data-action="clear-gps" aria-label="Cancelar ruta">✕</button>
+              </div>
+              <p id="gps-dest" class="gps-dest">Destino</p>
+              <p id="gps-stats" class="mono fine">—</p>
+            </div>
+            <div class="coords-card mono">
+              <div id="hud-coords" class="cyan">x 0 · y 0</div>
+              <div class="muted">Doble toque: mover jugador 📍</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="map-attrib">Datos: <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTADB</a> (CC BY 4.0) · costa estimada · Fan-made, no oficial</p>
+      </div>
+
+      <div id="poi-sheet" class="sheet" hidden>
+        <div id="poi-sheet-card" class="sheet-card" role="dialog" aria-modal="false" aria-labelledby="poi-sheet-title"></div>
+      </div>
+    </section>
+
+    <!-- ================= RADAR VIRAL ================= -->
+    <section id="tab-radar" class="tab tab-page" aria-label="Radar de secretos" hidden>
+      <div class="panel hero">
+        <span class="kicker pink">Mapa de Leonida · Radar de secretos</span>
+        <h1 class="display h1">CINCO CONDADOS, <span class="grad-text">UN SECRETO EN CADA UNO.</span></h1>
+        <p class="muted small">Toca una tarjeta para ver los pasos y trazar la ruta GPS. <span class="warn-inline">⚠ Rumores comunitarios no confirmados.</span></p>
+      </div>
+      <div id="radar-filters" class="chip-row" role="toolbar" aria-label="Filtros del radar"></div>
+      <div id="radar-grid" class="reel-grid"></div>
+      <footer class="legal-foot"></footer>
+    </section>
+
+    <!-- ================= CHECKLIST ================= -->
+    <section id="tab-checklist" class="tab tab-page" aria-label="Checklist 100%" hidden>
+      <div class="panel">
+        <div class="row-between">
+          <div>
+            <span class="kicker cyan">Progreso en Leonida</span>
+            <h2 id="rank-title" class="display h2">Turista en Vice Beach</h2>
+            <p id="rank-sub" class="muted small"></p>
+          </div>
+          <div class="ring" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ec4899" /><stop offset="1" stop-color="#22d3ee" /></linearGradient></defs>
+              <circle cx="40" cy="40" r="32" class="ring-bg" />
+              <circle id="ring-stroke" cx="40" cy="40" r="32" class="ring-fg" />
+            </svg>
+            <div class="ring-label"><div id="ring-pct" class="display">0%</div><div id="ring-count" class="mono cyan">0/0</div></div>
+          </div>
+        </div>
+        <div id="cat-bars" class="bars"></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost cyan" data-action="export">⬇ Exportar JSON</button>
+          <label class="btn btn-ghost">⬆ Importar JSON<input id="import-file" type="file" accept=".json,application/json" class="visually-hidden" /></label>
+          <button class="btn btn-danger" data-action="ask-reset">Reiniciar</button>
+        </div>
+      </div>
+      <input id="check-search" class="input" type="search" placeholder="Buscar secreto, condado o recompensa…" aria-label="Filtrar checklist" />
+      <div class="seg-grid3" role="radiogroup" aria-label="Estado">
+        <button class="seg-btn is-on" data-action="check-status" data-status="Todos" role="radio" aria-checked="true">Todos</button>
+        <button class="seg-btn" data-action="check-status" data-status="Pendientes" role="radio" aria-checked="false">Pendientes</button>
+        <button class="seg-btn" data-action="check-status" data-status="Completados" role="radio" aria-checked="false">Completados</button>
+      </div>
+      <ul id="check-list" class="check-list"></ul>
+      <footer class="legal-foot"></footer>
+    </section>
+
+    <!-- ================= BASE DE DATOS ================= -->
+    <section id="tab-base" class="tab tab-page" aria-label="Base de datos" hidden>
+      <div class="row-between">
+        <div>
+          <span class="kicker pink">Arsenal & garaje</span>
+          <h2 class="display h2">Base de datos</h2>
+        </div>
+        <button class="btn btn-ghost cyan" data-action="open-compare">⚖️ Comparar (<span id="compare-count">0</span>/2)</button>
+      </div>
+      <p class="fine warn-inline">⚠ Precios y estadísticas ilustrativos, no oficiales. Toca ⚖️ en dos tarjetas para compararlas.</p>
+      <div class="seg seg-full" role="radiogroup" aria-label="Catálogo">
+        <button class="seg-btn is-on" data-action="base-cat" data-cat="vehiculos" role="radio" aria-checked="true">Vehículos</button>
+        <button class="seg-btn" data-action="base-cat" data-cat="armas" role="radio" aria-checked="false">Armas</button>
+        <button class="seg-btn" data-action="base-cat" data-cat="propiedades" role="radio" aria-checked="false">Propiedades</button>
+      </div>
+      <div id="base-grid" class="card-grid"></div>
+      <div class="panel">
+        <span class="kicker cyan">Capa abierta GTADB</span>
+        <h3 class="display h3">Lugares por categoría</h3>
+        <div id="gtadb-stats" class="bars"></div>
+      </div>
+      <footer class="legal-foot"></footer>
+    </section>
+  </main>
+
+  <!-- ================= NAVEGACIÓN INFERIOR ================= -->
+  <nav class="tabbar" aria-label="Navegación principal">
+    <button class="tab-btn is-on" data-action="tab" data-tab="mapa" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" /></svg>
+      <span>Mapa</span>
+    </button>
+    <button class="tab-btn" data-action="tab" data-tab="radar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" /><polygon points="10 8 16 12 10 16 10 8" /></svg>
+      <span>Radar</span>
+    </button>
+    <button class="tab-btn" data-action="tab" data-tab="checklist">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+      <span>Checklist</span>
+    </button>
+    <button class="tab-btn" data-action="tab" data-tab="base">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></svg>
+      <span>Base</span>
+    </button>
+  </nav>
+
+  <!-- ================= MODALES ================= -->
+  <div id="reel-modal" class="modal" hidden><div id="reel-card" class="modal-card" role="dialog" aria-modal="true"></div></div>
+  <div id="compare-modal" class="modal" hidden><div id="compare-card" class="modal-card" role="dialog" aria-modal="true"></div></div>
+  <div id="reset-modal" class="modal" hidden>
+    <div class="modal-card pad" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
+      <h3 id="reset-title" class="display h2">¿Reiniciar progreso al 0%?</h3>
+      <p class="muted small">Se borrarán los descubrimientos guardados en este dispositivo. Exporta tu JSON antes si quieres una copia.</p>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+        <button class="btn btn-danger-solid" data-action="do-reset">Sí, reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <template id="legal-template">
+    <p><strong>Vice Hub</strong> es una guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive. Grand Theft Auto y Leonida son marcas de sus propietarios.</p>
+    <p>Lugares y coordenadas: <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer">GTA VI Landmarks Data</a> © GTADB.org y colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Cambios: recorte, categorización, costa y condados derivados (estimación).</p>
+    <p>Secretos, horarios, recompensas, precios y estadísticas: estimaciones comunitarias / ilustrativas.</p>
+  </template>
+</body>
+</html>

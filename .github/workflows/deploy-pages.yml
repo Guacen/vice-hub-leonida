@@ -1,0 +1,51 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar sintaxis JS
+        run: |
+          for f in js/*.js data/*.js sw.js; do node --check "$f"; done
+      - name: Comprobar JSON del manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+      - name: Sin rutas absolutas ni claves expuestas
+        run: |
+          if grep -nE '(src|href)="/[^/]' index.html; then echo "Ruta absoluta encontrada"; exit 1; fi
+          if grep -rnE '(api[_-]?key|secret|token)\s*[:=]\s*["'"'"'][A-Za-z0-9_\-]{16,}' --include='*.js' --include='*.html' .; then echo "Posible clave expuesta"; exit 1; fi
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Preparar artefacto (solo archivos públicos)
+        run: |
+          mkdir -p _site
+          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll js data icons CREDITS.md README.md _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
