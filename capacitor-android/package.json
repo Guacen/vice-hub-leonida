@@ -1,0 +1,20 @@
+{
+  "name": "vice-hub-leonida-nativo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android nativa (Capacitor) de Vice Hub: copia aislada y offline de la web. Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync:web": "bash ./sync-web.sh",
+    "sync": "bash ./sync-web.sh && cap sync android",
+    "assets": "capacitor-assets generate --android --iconBackgroundColor '#090514' --iconBackgroundColorDark '#090514' --splashBackgroundColor '#090514' --splashBackgroundColorDark '#090514'"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.0.0"
+  }
+}

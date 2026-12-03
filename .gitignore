@@ -21,3 +21,21 @@ twa-android/CREDENCIALES-PRIVADAS.txt
 # solo se versiona la configuración pública; nada de gradle-wrapper.jar ni recursos generados.
 twa-android/*
 !twa-android/twa-manifest.json
+
+# --- Capacitor (APK nativo): credenciales, dependencias y artefactos ---
+*.keystore
+*.jks
+signing.properties
+capacitor-android/node_modules/
+capacitor-android/www/
+capacitor-android/android/app/build/
+capacitor-android/android/build/
+capacitor-android/android/.gradle/
+capacitor-android/android/local.properties
+capacitor-android/android/gradle/wrapper/gradle-wrapper.jar
+capacitor-android/android/app/src/main/assets/public/
+capacitor-android/*.apk
+capacitor-android/*.aab
+capacitor-android/*.idsig
+capacitor-android/CREDENCIALES-PRIVADAS.txt
+capacitor-android/SECRETO-*.txt

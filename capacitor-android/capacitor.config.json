@@ -1,0 +1,22 @@
+{
+  "appId": "io.github.guacen.vicehubleonida.nativo",
+  "appName": "Vice Hub",
+  "webDir": "www",
+  "backgroundColor": "#090514",
+  "loggingBehavior": "debug",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#090514",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "native"
+    }
+  }
+}
