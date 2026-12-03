@@ -254,7 +254,7 @@
     <section id="tab-base" class="tab tab-page" aria-label="Guía de consulta" hidden>
       <div class="row-between">
         <div>
-          <span class="kicker pink">Garajes · 100 % · equipo</span>
+          <span class="kicker pink">Garajes · 100 % · equipo · secretos</span>
           <h2 class="display h2">Guía de consulta</h2>
         </div>
       </div>
@@ -332,6 +332,7 @@
       <div class="opt-grid">
         <button id="btn-fog" class="opt" data-action="toggle-fog" aria-pressed="false">🌫️ Niebla de guerra</button>
         <button id="btn-minimap" class="opt" data-action="toggle-minimap" aria-pressed="false">🗺️ Minimapa</button>
+        <button id="btn-spoilers" class="opt" data-action="toggle-spoilers" aria-pressed="false">🔓 Spoilers abiertos</button>
       </div>
       <div class="btn-row">
         <button class="btn btn-ghost" data-action="reset-filters">Restablecer</button>
@@ -359,6 +360,7 @@
   <div id="cluster-modal" class="modal" hidden><div id="cluster-card" class="modal-card pad" role="dialog" aria-modal="true" aria-label="Lugares agrupados"></div></div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="update-bar" class="update-bar" role="status" hidden><span>Hay una versión nueva de Vice Hub</span><button class="btn btn-grad" data-action="reload-app">Actualizar</button></div>
 
   <template id="legal-template">
     <p><strong>Vice Hub</strong> es una guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive. Grand Theft Auto y Leonida son marcas de sus propietarios.</p>

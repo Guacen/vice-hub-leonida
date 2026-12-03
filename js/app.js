@@ -74,7 +74,7 @@
     const out = {};
     if (['tactical', 'satellite', 'radar'].includes(s.style) || (s.style === 'illustrated' && T)) out.style = s.style;
     if (typeof s.fog === 'boolean') out.fog = s.fog;
-    ['labels', 'minimap', 'hintSeen'].forEach((k) => { if (typeof s[k] === 'boolean') out[k] = s[k]; });
+    ['labels', 'minimap', 'hintSeen', 'spoilers'].forEach((k) => { if (typeof s[k] === 'boolean') out[k] = s[k]; });
     if (typeof s.gtadb === 'boolean') out.gtadb = s.gtadb;
     if (typeof s.lmCat === 'string' && (s.lmCat === 'all' || D.gtadbCats[s.lmCat])) out.lmCat = s.lmCat;
     if (typeof s.splashSeen === 'boolean') out.splashSeen = s.splashSeen;
@@ -144,7 +144,8 @@
         if (!byType.has(tagType)) byType.set(tagType, []);
         byType.get(tagType).push(lm);
       }
-      lm.chars = tags.filter((t) => t[0] === '@' && GU.chars[t]);
+      const pl0 = GU.places[lm.gid];
+      lm.chars = [...new Set(tags.filter((t) => t[0] === '@').concat(pl0 && pl0.chars ? pl0.chars : []))].filter((t) => GU.chars[t]);
       lm.kw = [GU.types[lm.type].label].concat(lm.chars.map((c) => GU.chars[c].name)).join(' ');
     });
     // «Turn 16, Gellhorn International Raceway», «Pool, Starlet Motel»…: lugar principal cercano
@@ -199,7 +200,9 @@
     const rg = GU.regions[lm.region], near = nearby(lm);
     const nearHtml = near.length ? `<section class="gsec"><h4>Cerca</h4><ul class="near">${near.map(([d, o, t]) =>
       `<li><button data-action="goto" ${POI_BY_ANCHOR.has(o.gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(o.gid))}"` : `data-kind="lm" data-id="${o.i}"`}><span class="nm">${esc(GU.types[t].label)}</span><span class="meta">${esc(o.name.split(',')[0])} · ${fmtDist(d)}</span></button></li>`).join('')}</ul></section>` : '';
-    const zone = rg ? `<details class="gsec gzone"><summary>En la zona: ${esc(rg.name)}</summary><p>${esc(rg.what)}</p>${sec('Qué hacer', rg.todo)}${sec('Qué encontrar', rg.find)}</details>` : '';
+    const zs = SECRETS.filter((x) => x.zone && x.zone === lm.region);
+    const zsHtml = zs.length ? `<section class="gsec ghidden"><h4>🔒 Secretos de la zona sin lugar exacto</h4>${zs.map((x) => spoilerHtml(x)).join('')}</section>` : '';
+    const zone = rg ? `<details class="gsec gzone"><summary>En la zona: ${esc(rg.name)}${zs.length ? ` · 🔒 ${zs.length}` : ''}</summary><p>${esc(rg.what)}</p>${sec('Qué hacer', rg.todo)}${sec('Qué encontrar', rg.find)}${zsHtml}</details>` : '';
     return nearHtml + zone;
   }
   // Lugar GTADB de referencia de un punto curado (su ancla, o el más cercano si es aproximado)
@@ -209,6 +212,56 @@
     const g = p.anchor.replace(/^near:/, '');
     return LM_BY_GID.get(g) || null;
   }
+  /* ===================== Secretos (con spoiler) ===================== */
+  // Cada ficha responde «¿hay algo oculto aquí?» sin destripar nada: solo dice el tipo
+  // (misterio, objeto oculto, código…) y el detalle queda dentro de un <details> que abre el usuario.
+  const SK = (GU && GU.secretKinds) || {};
+  const SSTATUS = { ok: '✓ Coinciden varias guías', var: '≈ Las guías discrepan en algún detalle', pos: '? Solo lo cuenta una fuente: tómalo como rumor' };
+  const SECRETS = [];
+  if (GU) {
+    (GU.secrets || []).forEach((x) => {
+      const zone = x.at.find((a) => a.startsWith('zone:'));
+      const lms = x.at.map((a) => LM_BY_GID.get(a)).filter(Boolean);
+      SECRETS.push(Object.assign({}, x, { zone: zone ? zone.slice(5) : null, lms, pts: lms.map((l) => [l.x, l.y]) }));
+    });
+    // Los puntos curados de «Misterios» también cuentan como secretos cercanos
+    D.pois.filter((p) => p.category === 'Misterios').forEach((p) => SECRETS.push({
+      id: p.id, poi: p.id, kind: 'misterio', status: p.status, title: p.title, text: p.what, lms: [], pts: [[p.x, p.y]], zone: null
+    }));
+  }
+  const SECRETS_AT = new Map();
+  SECRETS.forEach((x) => x.lms.forEach((l) => { if (!SECRETS_AT.has(l.gid)) SECRETS_AT.set(l.gid, []); SECRETS_AT.get(l.gid).push(x); }));
+  const kindOf = (x) => SK[x.kind] || ['🔒', 'Secreto'];
+  const secretPlace = (x) => {
+    const p = x.poi && POI.get(x.poi);
+    if (p) return p.district.split('·')[0].trim();
+    if (x.lms[0]) return x.lms[0].name.split(',')[0].trim();
+    const rg = x.zone && GU.regions[x.zone];
+    return rg ? rg.name : 'Leonida';
+  };
+  function spoilerHtml(x, dist) {
+    const [ic, label] = kindOf(x);
+    const where = x.poi ? `<button class="btn btn-ghost cyan" data-action="goto" data-kind="poi" data-id="${esc(x.poi)}">Ver la ficha</button>`
+      : x.lms[0] ? `<button class="btn btn-ghost cyan" data-action="goto" ${POI_BY_ANCHOR.has(x.lms[0].gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(x.lms[0].gid))}"` : `data-kind="lm" data-id="${x.lms[0].i}"`}>Ir a ${esc(x.lms[0].name.split(',')[0])}</button>` : '';
+    return `<details class="spoiler"${state.settings.spoilers ? ' open' : ''}><summary><span class="sp-k">${ic} ${esc(label)}${dist != null ? `<span class="sp-at">${esc(secretPlace(x))} · a ${fmtDist(dist)}</span>` : ''}</span><span class="sp-h" aria-hidden="true"></span></summary>
+      <div class="sp-body"><p class="sp-t">${esc(x.title)}</p>${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.steps && x.steps.length ? `<ol>${x.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}${x.reward ? `<p class="amber">🏆 ${esc(x.reward)}</p>` : ''}${x.poi ? '' : `<p class="claim">${esc(SSTATUS[x.status] || '')}</p>`}${dist != null && where ? `<div class="btn-row">${where}</div>` : ''}${x.src && x.src.length ? `<ul class="src">${srcLinks(x.src)}</ul>` : ''}</div></details>`;
+  }
+  const secretDist = (x, px, py) => Math.min(...x.pts.map(([sx, sy]) => Math.hypot(sx - px, sy - py)));
+  /** o: { gid, x, y, skip:[ids], noEntry, mystery } */
+  function hiddenBlock(o) {
+    if (!GU) return '';
+    const here = (o.gid && SECRETS_AT.get(o.gid)) || [];
+    const skip = new Set(here.map((x) => x.id).concat(o.skip || []));
+    const near = SECRETS.filter((x) => !skip.has(x.id) && x.pts.length).map((x) => [secretDist(x, o.x, o.y), x])
+      .filter(([d]) => d < 700).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    if (o.mystery && !here.length && !near.length) return '';
+    const n = here.length, kinds = [...new Set(here.map((x) => kindOf(x)[1].toLowerCase()))];
+    const lead = n ? `<p class="sp-lead yes"><strong>Sí.</strong> Aquí hay ${n === 1 ? 'un secreto' : n + ' secretos'}: ${esc(kinds.join(', '))}. Ábrelo solo si quieres el spoiler.</p>`
+      : o.mystery ? '' : `<p class="sp-lead no">No se conoce nada oculto aquí: ninguna de las guías consultadas cita secretos ni objetos escondidos en este lugar.${o.noEntry ? ' Además, GTADB no lo marca como interior accesible.' : ''}</p>`;
+    const sub = near.length ? `<p class="sp-sub">${n || o.mystery ? 'Cerca' : 'Pero cerca'} (a menos de 700 m) hay ${near.length === 1 ? (n || o.mystery ? 'otro secreto' : 'un secreto') : near.length + (n || o.mystery ? ' secretos más' : ' secretos')}:</p>${near.map(([d, x]) => spoilerHtml(x, d)).join('')}` : '';
+    return `<section class="gsec ghidden"><h4>🔒 ¿Hay algo oculto aquí?</h4>${lead}${here.map((x) => spoilerHtml(x)).join('')}${sub}</section>`;
+  }
+
   const NAME_RX = GU ? (GU.names || []).map(([rx, txt]) => [new RegExp(rx, 'i'), txt]) : [];
   const nameWhat = (lm) => { const n = lm.name.split(',')[0]; const hit = NAME_RX.find(([rx]) => rx.test(n)); return hit ? hit[1] : ''; };
   function guideBlocks(lm) {
@@ -228,6 +281,7 @@
     return `<section class="gsec gwhat"><h4>Qué es</h4>${what.map((w) => `<p>${esc(w)}</p>`).join('')}</section>
       ${parHtml}
       ${charHtml ? `<section class="gsec"><h4>Personaje</h4>${charHtml}</section>` : ''}
+      ${hiddenBlock({ gid: lm.gid, x: lm.x, y: lm.y, noEntry: !lm.flags.includes('e') && (lm.type === 'res' || lm.type === 'hotel' || /House|Residence|Cabin|Trailer|Mansion|Estate|Apartment|Condo/i.test(lm.name.split(',')[0])) })}
       ${sec('Qué puedes hacer', (pl.todo || []).concat(ty.todo || [], inherit ? (ppl.todo || []).concat(pty.todo || []) : []))}
       ${sec('Qué puedes encontrar', (pl.find || []).concat(ty.find || [], inherit ? (ppl.find || []).concat(pty.find || []) : []))}
       ${sec('Consejos', (ty.tips || []).concat(inherit ? pty.tips || [] : []))}
@@ -265,7 +319,7 @@
     const gpsBtn = `<button class="btn ${routed ? 'btn-ghost' : 'btn-grad'}" data-action="route" data-kind="${sel.kind}" data-id="${esc(sel.id)}">${routed ? '🧭 Ruta activa' : '🧭 Trazar ruta GPS'}</button>`;
     if (sel.kind === 'poi') {
       const p = pl.ref, done = state.discovered.has(p.id), cat = CAT.get(p.category);
-      const verified = p.anchor.startsWith('L');
+      const verified = p.anchor.startsWith('L'), mystery = p.category === 'Misterios';
       card.innerHTML = `
         <div class="row-between">
           <div>
@@ -274,6 +328,7 @@
               <span class="tag cyan">${esc(countyName(p.county))}</span>
               <span class="tag ${verified ? 'ok' : 'warn'}">${verified ? '📍 Lugar GTADB ' + esc(p.anchor) : '≈ Posición aproximada'}</span>
               ${p.status === 'var' ? '<span class="tag warn">Fuentes discrepan</span>' : ''}
+              ${verified && SECRETS_AT.has(p.anchor) ? '<span class="tag pink">🔒 Secreto</span>' : ''}
             </div>
             <h3 id="poi-sheet-title" class="display sheet-title">${esc(p.title)}</h3>
             <p class="sheet-meta">${esc(p.district)} · <span class="mono cyan">x ${p.x} · y ${p.y}</span></p>
@@ -282,9 +337,12 @@
         </div>
         <div class="infobar"><span>⏱ <strong>${esc(p.when)}</strong></span><span class="amber">🏆 ${esc(p.reward)}</span></div>
         <section class="gsec gwhat"><h4>Qué es</h4><p>${esc(p.what)}</p></section>
+        ${mystery ? `<section class="gsec ghidden"><h4>🔒 El secreto</h4><p class="sp-lead yes">Es un misterio: ábrelo solo si quieres el spoiler.</p>
+          <details class="spoiler"${state.settings.spoilers ? ' open' : ''}><summary><span class="sp-k">🔮 Cómo se hace y qué encuentras</span><span class="sp-h" aria-hidden="true"></span></summary><div class="sp-body">
+          ${sec('Qué puedes hacer', p.todo)}${sec('Qué puedes encontrar', p.find)}${p.reelId ? sec('Paso a paso', (D.reels.find((r) => r.id === p.reelId) || { steps: [] }).steps, 'gsteps') : ''}</div></details></section>` : `
         ${sec('Qué puedes hacer', p.todo)}
-        ${sec('Qué puedes encontrar', p.find)}
-        ${p.reelId ? sec('Paso a paso', (D.reels.find((r) => r.id === p.reelId) || { steps: [] }).steps, 'gsteps') : ''}
+        ${sec('Qué puedes encontrar', p.find)}`}
+        ${hiddenBlock({ gid: verified ? p.anchor : null, x: p.x, y: p.y, skip: [p.id], mystery })}
         ${contextBlocks(anchorLm(p))}
         ${p.src && p.src.length ? `<details class="gsec gsrc"><summary>Fuentes</summary><ul class="src">${srcLinks(p.src)}</ul></details>` : ''}
         <p class="claim">${esc(STATUS[p.status] ? STATUS[p.status][1] : '')} · Ubicación: ${esc(p.anchorName)}${verified ? ' (GTADB)' : ''}.</p>
@@ -306,6 +364,7 @@
               ${lm.county ? `<span class="tag pink">${esc(countyName(lm.county))}</span>` : ''}
               ${lm.flags.includes('u') ? '<span class="tag warn">No confirmado</span>' : '<span class="tag ok">GTADB</span>'}
               ${lm.flags.includes('e') ? '<span class="tag ok">Accesible</span>' : ''}
+              ${SECRETS_AT.has(lm.gid) ? '<span class="tag pink">🔒 Secreto</span>' : ''}
             </div>
             <h3 id="poi-sheet-title" class="display sheet-title">${esc(parts[0])}</h3>
             <p class="sheet-meta">${esc(parts.slice(1).join(' · ') || 'Leonida')} · <span class="mono cyan">x ${lm.x} · y ${lm.y}</span></p>
@@ -426,6 +485,7 @@
     setSegment('[data-action="map-style"]', 'style', state.settings.style);
     map.setStyle(state.settings.style);
     setPressed('btn-fog', state.settings.fog);
+    setPressed('btn-spoilers', !!state.settings.spoilers);
     map.setFog(state.settings.fog);
     $('btn-labels').setAttribute('aria-pressed', String(state.settings.labels));
     map.setLabels(state.settings.labels);
@@ -631,9 +691,28 @@
 
   /* ============================ Guía de consulta ============================ */
   function renderBase() {
-    if (!D.catalog[state.baseCat]) state.baseCat = D.catalogTabs[0][0];
-    $('base-tabs').innerHTML = D.catalogTabs.map(([k, label]) => `<button class="seg-btn ${k === state.baseCat ? 'is-on' : ''}" data-action="base-cat" data-cat="${k}" role="radio" aria-checked="${k === state.baseCat}">${esc(label)}</button>`).join('');
-    $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it) => {
+    const tabs = D.catalogTabs.concat(SECRETS.length ? [['secretos', '🔒 Secretos']] : []);
+    $('base-tabs').style.gridTemplateColumns = `repeat(${tabs.length}, auto)`;
+    if (!D.catalog[state.baseCat] && !(state.baseCat === 'secretos' && SECRETS.length)) state.baseCat = D.catalogTabs[0][0];
+    $('base-tabs').innerHTML = tabs.map(([k, label]) => `<button class="seg-btn ${k === state.baseCat ? 'is-on' : ''}" data-action="base-cat" data-cat="${k}" role="radio" aria-checked="${k === state.baseCat}">${esc(label)}</button>`).join('');
+    if (state.baseCat === 'secretos') {
+      const groups = new Map();
+      SECRETS.forEach((x) => {
+        const pa = x.poi && POI.get(x.poi).anchor; // un misterio curado se junta con los secretos de su mismo lugar
+        const k = (pa && pa.startsWith('L') ? pa : x.poi) || (x.lms[0] && x.lms[0].gid) || 'zone:' + x.zone;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(x);
+      });
+      $('base-grid').innerHTML = `<p class="muted sp-intro">${SECRETS.length} misterios y objetos ocultos en ${groups.size} lugares. Solo se ve dónde están y de qué tipo son: el detalle está tras el spoiler.</p>` + [...groups.values()].map((list) => {
+        const x = list[0], px = list.find((y) => y.poi), p = px && POI.get(px.poi), l = x.lms[0], rg = x.zone && GU.regions[x.zone];
+        const parts = l ? l.name.split(',').map((t) => t.trim()) : [];
+        const place = p ? p.district : l ? (parts.length > 1 ? `${parts[0]} · ${parts[parts.length - 1]}` : parts[0]) : rg ? `${rg.name} (sin lugar exacto)` : 'Leonida';
+        const go = p ? `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(p.id)}">🧭 Ver en mapa</button>`
+          : l ? `<button class="btn btn-ghost" data-action="goto" ${POI_BY_ANCHOR.has(l.gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(l.gid))}"` : `data-kind="lm" data-id="${l.i}"`}>🧭 Ver en mapa</button>` : '';
+        const kinds = [...new Set(list.map((y) => kindOf(y).join(' ')))].join(' · ');
+        return `<article class="db-card"><div><span class="kicker cyan">${esc(kinds)}</span><h3 class="db-name">${esc(place)}</h3></div>${list.map((y) => spoilerHtml(y)).join('')}${go ? `<div class="btn-row">${go}</div>` : ''}</article>`;
+      }).join('');
+    } else $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it) => {
       const go = it.poiId && POI.has(it.poiId)
         ? `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(it.poiId)}" data-route="1">🧭 Ver en mapa</button>`
         : it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver zona (≈ ${esc(it.at.label)})</button>` : '';
@@ -727,6 +806,11 @@
         state.settings.labels = !state.settings.labels; save(); applyMapStyle();
         toast(state.settings.labels ? '🏷️ Nombres de lugares visibles' : 'Nombres de lugares ocultos'); break;
       case 'toggle-minimap': state.settings.minimap = !state.settings.minimap; save(); applyMapStyle(); break;
+      case 'toggle-spoilers':
+        state.settings.spoilers = !state.settings.spoilers; save(); applyMapStyle();
+        if (state.selected) openSheet(state.selected);
+        if (state.baseCat === 'secretos') renderBase();
+        break;
       case 'open-filters': $('search-results').hidden = true; openModal('filter-modal'); break;
       case 'map-info': openModal('info-modal'); break;
       case 'reset-filters':
@@ -767,6 +851,7 @@
       case 'ask-reset': openModal('reset-modal'); break;
       case 'do-reset': state.discovered.clear(); state.visited.clear(); save(); syncAll(); closeModals(); toast('Progreso reiniciado al 0%'); break;
       case 'close-modal': closeModals(); break;
+      case 'reload-app': location.reload(); break;
       case 'base-cat': state.baseCat = t.dataset.cat; renderBase(); break;
       case 'lm-cat-go':
         state.settings.lmCat = t.dataset.cat; state.settings.gtadb = true; save(); applyMapFilters(); switchTab('mapa'); map.fitAll();
@@ -819,16 +904,21 @@
   }, 1000);
 
   /* ============================ Service Worker ============================ */
+  // La app se sirve desde caché (funciona sin conexión). Cuando llega una versión nueva,
+  // el SW nuevo toma el control: si la app se acaba de abrir se recarga sola; si no,
+  // aparece una barra fija «Actualizar» (antes era un aviso de 2 s que pasaba desapercibido).
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const t0 = Date.now(), hadCtrl = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtrl || reloading) return; // primera instalación: nada que actualizar
+      if (Date.now() - t0 < 20000 && !state.selected) { reloading = true; location.reload(); return; }
+      $('update-bar').hidden = false;
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
-        reg.addEventListener('updatefound', () => {
-          const nw = reg.installing;
-          if (!nw) return;
-          nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Nueva versión lista · recarga para actualizar');
-          });
-        });
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((reg) => {
+        // En iOS la app puede quedarse abierta días: buscar versión nueva al volver a ella
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => null); });
       }).catch(() => { /* sin SW: la app sigue funcionando online */ });
     });
   }

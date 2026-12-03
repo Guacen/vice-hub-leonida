@@ -9,9 +9,10 @@
  *   regions → las 6 regiones de Leonida
  *   chars   → personajes vinculados a lugares (@bret, @moses…)
  *   places  → notas concretas por id de GTADB (L123)
+ *   secrets → misterios y objetos ocultos; la app los muestra tras un spoiler
  */
 window.LEONIDA_GUIDE = {
-  version: "1.0.0",
+  version: "1.1.0",
   updated: "2026-12-03",
   note: "Guía comunitaria basada en medios y guías publicadas tras el lanzamiento. Las cifras (precios, recuentos) varían entre fuentes y pueden cambiar con parches: compruébalas en el juego.",
   src: {
@@ -83,7 +84,48 @@ window.LEONIDA_GUIDE = {
     fb_boats: ["FinalBoss — Barcos, marinas y motos de agua", "https://finalboss.io/gta-6-boats-marinas-jet-skis"],
     waink: ["GTA VI Tracker — Guía de WAiNK", "https://gta6playertracker.com/en/encyclopedia/guides/waink-locations-guide"],
     gl_collect: ["GameLeap — Coleccionables y 100 %", "https://www.gameleap.com/articles/gta-6-all-collectibles-and-what-you-need-for-100-completion"],
-    gtag_100: ["gta.guide — 100 % de compleción", "https://gta.guide/gta-6/guides/100-percent-completion"]
+    gtag_100: ["gta.guide — 100 % de compleción", "https://gta.guide/gta-6/guides/100-percent-completion"],
+    egm_lockup: ["eGamers — Código del Brian's Lockup", "https://egamers.io/gta-6-brians-lockup-keypad-code-7700/"],
+    ppx_labfees: ["PowerPyx — Misión «Lab Fees» (Collect Brian's Rent)", "https://powerpyx.com/gta-6-lab-fees-collect-brians-rent-walkthrough"],
+    vgc_labfees: ["VGC — Misión «Lab Fees»", "https://www.videogameschronicle.com/guide/gta-6-lab-fees-mission-walkthrough/"],
+    bb_labfees: ["Beebom — «Lab Fees» y el perista de Brian", "https://beebom.com/gta-6-lab-fees-mission/"],
+    wiki_stash: ["GTA Wiki — Jason's Stash", "https://gta.wiki/w/The_Stash"],
+    vgc_stash: ["VGC — Recuperar el alijo de Jason", "https://www.videogameschronicle.com/guide/gta-6-recover-jasons-stash-grand-theft-auto/"],
+    mf_rainy: ["MetaForge — «Rainy Day Fund» de la casa de Jason", "https://metaforge.app/gta-6/gta-6-jasons-house-rainy-day-fund"],
+    ig_return: ["Insider Gaming — Qué pasa si vuelves a la casa de Jason", "https://insider-gaming.com/jasons-house-gta-6-what-happens-return/"],
+    esg_return: ["esports.gg — ¿Se puede volver a la casa de Jason?", "https://esports.gg/guides/grand-theft-auto-6/can-you-return-to-jasons-key-lento-house-in-gta-6/"],
+    rb_eggs: ["Red Bull — Easter eggs de GTA 6", "https://www.redbull.com/ca-en/gta-6-easter-eggs"],
+    mob_eggs: ["Mobalytics — Easter eggs de GTA 6", "https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-easter-eggs"],
+    gtm_eggs: ["GamerTag Mythras — Easter eggs y dónde encontrarlos", "https://gamertagmythras.com/blog/gta-6/gta-6-easter-eggs-secrets"],
+    tl_eggs: ["The Loadout — 23 secretos de Leonida", "https://theloadout.com/gta-6-easter-eggs-23-secrets-players-have-found-in-leonida"],
+    fb_keys: ["FinalBoss — Leonida Keys: secretos de Key Lento", "https://finalboss.io/gta-6-leonida-keys-locations"],
+    tgw_keylento: ["The Games Wiki — Key Lento", "https://thegameswiki.com/gta6/wiki/key-lento"],
+    kg_mandy: ["KeenGamer — Casa de Mandy y secretos ocultos (ES)", "https://www.keengamer.com/es/articulos/guias/gta-vi-ubicacion-de-la-casa-de-mandy-y-secretos-ocultos/"],
+    bb_mandy: ["Beebom — Casa de Mandy: ubicación y qué pasa si vas", "https://beebom.com/gta-6-mandy-house-location/"],
+    dx_mandy: ["Dexerto — La teoría de los jugadores sobre Mandy", "https://www.dexerto.com/gta/gta-6-players-are-thirsting-over-character-who-might-actually-be-a-serial-killer-3429730/"],
+    dx_scarface: ["Dexerto — Easter egg de Scarface", "https://www.dexerto.com/wikis/gta-6/easter-eggs/scarface/"],
+    htr_scarface: ["Hold to Reset — Easter eggs de Scarface", "https://holdtoreset.com/where-to-find-the-scarface-easter-eggs-in-gta-6/"],
+    vgc_marbelle: ["VGC — Marbelle Hotel: ubicación y código de la caja fuerte", "https://www.videogameschronicle.com/guide/gta-6-marbelle-hotel-location-and-safe-code-how-to-find-the-silent-hill-easter-egg/"],
+    pn_marbelle: ["PlayNews — Caja fuerte del Marbelle Hotel (ES)", "https://www.playnews.gg/es/guias/codigo-de-la-caja-fuerte-del-marbelle-hotel-en-gta-6-donde-encontrarlo-y-que-contiene-easter-egg-de-silent-hill"],
+    vgc_bunker: ["VGC — Búnkeres del presidente: códigos y recompensas", "https://www.videogameschronicle.com/guide/gta-6-presidents-bunker-questline-walkthrough-all-locations-codes-puzzles-and-rewards/"],
+    gb_bunker: ["GTABase — Los búnkeres del presidente Russo (ES)", "https://www.gtabase.com/es/gta-6/strangers/president-russos-bunkers"],
+    bb_tank: ["Beebom — Tanque gratis en el búnker secreto", "https://beebom.com/gta-6-free-tank-secret-bunker-location/"],
+    pcg_ufo: ["PC Gamer — El misterio de la casa del OVNI", "https://pcgamer.com/games/grand-theft-auto/the-5-year-long-mystery-of-the-ufo-house-has-finally-been-solved-in-gta-6-but-one-npc-knows-too-much"],
+    dx_npc: ["Dexerto — El NPC consciente (casa de San Andreas)", "https://www.dexerto.com/wikis/gta-6/easter-eggs/self-aware-npc-easter-egg-san-andreas-house/"],
+    dx_ufohouse: ["Dexerto — Easter egg de la casa OVNI", "https://www.dexerto.com/wikis/gta-6/easter-eggs/ufo-house-easter-egg/"],
+    mf_vercetti: ["MetaForge — ¿Se puede entrar en Vercetti Estate?", "https://metaforge.app/gta-6/gta-6-vercetti-estate-can-you-go-inside"],
+    gbm_vercetti: ["GTA Boom — Cómo encontrar Vercetti Estate", "https://www.gtaboom.com/how-to-find-the-vercetti-estate-in-gta-6-a2d6"],
+    dx_dexter2: ["Dexerto — Apartamento de Dexter: el kit y el barco", "https://www.dexerto.com/gta/gta-6-players-find-dexters-apartment-serial-killer-kit-and-can-even-steal-his-boat-3429888/"],
+    vgc_safes: ["VGC — Todas las cajas fuertes y sus códigos", "https://www.videogameschronicle.com/guide/gta-6-safe-codes-every-safe-combination-location/"],
+    dx_safes: ["Dexerto — Códigos y cajas fuertes", "https://www.dexerto.com/wikis/gta-6/safe-codes-and-locations/"],
+    tb_safe: ["Technobezz — Código 44017 de la caravana", "https://www.technobezz.com/gta-6-trailer-safe-code"],
+    gbm_pelican: ["GTA Boom — Armas ocultas de Pelican Valley", "https://www.gtaboom.com/gta-6-where-to-find-four-hidden-weapons-in-pelican-valley-and-the-griffin-bunker-in-chapter-1-13f1"],
+    gg_crab: ["games.gg — Crabshack VF5", "https://games.gg/grand-theft-auto-vi/guides/grand-theft-auto-6-crabshack-vf5-location-how-to-get-smg-variant/"],
+    pn_crab: ["PlayNews — Pelican Valley Outpost y la Crabshack VF5", "https://www.playnews.gg/en/guides/pelican-valley-outpost-gta-6-how-to-get-the-crabshack-vf5-smg-and-the-codes"],
+    kg_shacks: ["KeenGamer — Fishing Shacks: todos los objetos de valor", "https://www.keengamer.com/articles/guides/gta-6-fishing-shacks-walkthrough-all-valuables/"],
+    gg_shacks: ["games.gg — Fishing Shacks: botín y objeto clave", "https://games.gg/grand-theft-auto-vi/guides/grand-theft-auto-6-fishing-shacks-location-loot-key-valuable/"],
+    gg_rv: ["games.gg — Sunrise RV Park: objetos clave", "https://games.gg/grand-theft-auto-vi/guides/sunrise-rv-park-all-key-valuables-locations-grand-theft-auto-6/"],
+    mob_rv: ["Mobalytics — Robo de Sunrise RV Park", "https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-sunrise-rv-park-robbery"]
   },
 
   /* ------------------------------------------------------------ Tipos */
@@ -382,7 +424,7 @@ window.LEONIDA_GUIDE = {
       name: "Vice City", county: "Vice-Dale County",
       what: "La gran ciudad de Leonida, inspirada en Miami: Downtown, Little Cuba, Crosstown, Stockyard, Salton, Bayside, La Perle, Tequesta… y, al otro lado de la bahía, Vice Beach (Ocean Beach, Washington Beach).",
       todo: ["Compras y estilo: Stock 305 y Electric Fang Tattoo en Stockyard.", "Vida nocturna en Downtown (NINE1NINE, The Vault) y Crosstown (Jack of Hearts).", "Carreras callejeras «Hit 'N Run VC» (capítulo 3) por Salton, La Perle, Ocean Beach y Gloriana Key, y quedadas de coches.", "Metro, Metro Mover y tren hasta el aeropuerto VCIA."],
-      find: ["Apartamento de Dexter (Washington Island), guiño a Silent Hill en el Marbelle Hotel (Crosstown), contenedores SCOOP en Port Vice City y el perista Yasmani en Little Cuba."],
+      find: ["Varios easter eggs y secretos: los lugares que esconden algo llevan la etiqueta 🔒 en su ficha.", "El perista Yasmani en Little Cuba."],
       src: ["gg_regions", "mmo_map", "gtag_races", "gf_shops"]
     },
     keys: {
@@ -403,7 +445,7 @@ window.LEONIDA_GUIDE = {
       name: "Port Gellhorn", county: "Kelly County",
       what: "Costa del Golfo venida a menos: moteles baratos, atracciones cerradas y negocios de carretera.",
       todo: ["Gellhorn International Raceway (al sur de Port Gellhorn).", "Barro y motos de tierra en Thrillbilly Mud Club.", "Galería de tiro de Rodgers Ranch."],
-      find: ["Starlet Motel (refugio del capítulo 2), Watkins Auto Parts (Moses), Pawn & Gun y Delights Cabaret.", "De noche, hacia las 2:00, la abducción OVNI de una carretera al este."],
+      find: ["Starlet Motel (refugio del capítulo 2), Watkins Auto Parts (Moses), Pawn & Gun y Delights Cabaret."],
       src: ["gg_regions", "hc_race", "kg_range", "cb_eggs"]
     },
     ambrosia: {
@@ -438,6 +480,7 @@ window.LEONIDA_GUIDE = {
     "@andrea": { name: "Andrea", role: "Estafas de la banda de Raul", text: "Se encarga de los engaños de la banda.", src: ["tw_missions"] },
     "@karim": { name: "Karim", role: "Experto técnico de la banda", text: "Corta alarmas y controla cámaras desde su portátil.", src: ["tw_missions"] },
     "@raymond": { name: "Raymond", role: "Personaje vinculado a este lugar", text: "GTADB asocia este edificio a Raymond; aún no hay información fiable sobre su papel.", src: ["gtadb"] },
+    "@cal": { name: "Cal Hampton", role: "Amigo de Jason y teórico de la conspiración", text: "Vive en los Cayos, lejos del centro de Key Lento; una wiki de fans lo relaciona también con Brian Heder.", src: ["tgw_keylento"] },
     "@tyrone": { name: "Tyrone", role: "Camello de «Kitty Litter»", text: "Sus misiones («Take Out Kitty Litter», «Spin On This») van de localizar y cerrar laboratorios. Como perista, paga más por narcóticos.", src: ["tw_missions", "ppx_yas"] }
   },
 
@@ -445,7 +488,7 @@ window.LEONIDA_GUIDE = {
   places: {
     L266: { what: "Casa de Jason en Key Lento, propiedad de Brian Heder: el primer refugio del juego.", todo: ["Refugio del capítulo 1: aquí empieza la historia de Jason.", "Kayak Crest de la Ultimate Edition junto a la casa."], find: ["Casa propiedad de Brian Heder (ver personaje)."], src: ["bb_safe", "fb_boats", "gh_brian"] },
     L326: { what: "Astillero y marina de Brian Heder, casero de Jason, en Key Lento.", todo: ["Base de Brian Heder: barcos y contrabando local.", "Punto de partida para salir a pescar o bucear en los Cayos."], src: ["gh_brian", "fb_boats"] },
-    L304: { todo: ["Refugio del capítulo 2 (tras huir de Méndez, según las guías)."], find: ["Hacia las 2:00, en una carretera rural al este del motel, ocurre la abducción OVNI (trofeo «The Truth Is Out There»)."], src: ["bb_safe", "cb_eggs", "tb_eggs"] },
+    L304: { todo: ["Refugio del capítulo 2 (tras huir de Méndez, según las guías)."], src: ["bb_safe"] },
     L348: { what: "Tienda de recambios de Port Gellhorn donde trabaja Moses.", todo: ["Negocio de Moses: encargos de robo de vehículos.", "Aquí se entrega el Canis Crawler de «Daily Driver»."], src: ["gb_daily", "ppx_daily"] },
     L968: { find: ["En la misión «Daily Driver», el Canis Crawler blanco de 1982 está junto a este viejo edificio sindical (hay enemigos alrededor)."], src: ["gb_daily", "ppx_daily"] },
     L538: { find: ["Las guías citan un garaje gratuito «Port Gellhorn Station» que se obtiene tras «Daily Driver»."], src: ["gb_daily", "gb_garages"] },
@@ -468,7 +511,7 @@ window.LEONIDA_GUIDE = {
     L298: { find: ["Armería de Port Gellhorn citada en las guías de tiendas."], src: ["gf_shops"] },
     L2375: { todo: ["Taller de tuning de la Ultimate Edition."], src: ["gr_ue"] },
     L332: { find: ["Merchandising exclusivo «Goodtime Gear» (capítulo 1)."], src: ["ol_clothes"] },
-    L1690: { find: ["Guiño a Silent Hill en la segunda planta: la pantalla se distorsiona y aparecen símbolos brillantes; la azotea está cubierta de niebla. Una wiki cita un código de caja fuerte (955214) sin verificar."], src: ["ds_silent", "fx_eggs"] },
+    L1690: { what: "Hotel abandonado de Crosstown.", src: ["ds_silent"] },
     L131: { todo: ["Ático refugio del capítulo 5 (tras «Operation Savage Glory», según las guías).", "Garaje gratuito de Pegassi Residences (3 plazas)."], src: ["bb_safe", "gb_garages"] },
     L130: { find: ["Ver Pegassi Residences North Tower: refugio del capítulo 5."], src: ["bb_safe"] },
     L190: { todo: ["Club de Downtown; bailes VIP (unos 300 $ según una guía)."], src: ["gf_strip", "gb_club"] },
@@ -489,7 +532,87 @@ window.LEONIDA_GUIDE = {
     L16: { todo: ["Refugio del capítulo 4: habitación 701 del hotel."], src: ["bb_safe", "ig_safe"] },
     L475: { todo: ["Refugio del capítulo 3: apartamento 201."], src: ["bb_safe", "ig_safe"] },
     L1091: { find: ["GTADB aún marca el nombre con «?», pero es una armería accesible de Rockridge."], src: ["gtadb"] },
-    L4889: { find: ["Edificio sin nombre en GTADB que las guías identifican como Trinity Apartments: el apartamento de Dexter Morgan, con guiños a la serie en el interior."], src: ["gs_dexter", "ig_dexter", "bb_dexter"] },
-    L132: { find: ["Zona de contenedores SCOOP de Port Vice City: al abrirlos se encuentran objetos como el arma Cargo H&L .38, según las guías."], src: ["fil_scoop", "gb_scoop"] }
-  }
+    L4889: { what: "Edificio sin nombre en GTADB que las guías identifican como Trinity Apartments.", src: ["gs_dexter", "ig_dexter", "bb_dexter"] },
+    L132: { find: ["Zona de contenedores SCOOP de Port Vice City: al abrirlos se encuentran objetos como el arma Cargo H&L .38, según las guías."], src: ["fil_scoop", "gb_scoop"] },
+    L4395: { what: "Trastero de Brian Heder en el sur de Key Lento: su punto de entrega. Una guía sitúa la puerta en el callejón lateral junto al Isla Tropical Private Club.", chars: ["@brian"],
+      todo: ["Misión «Lab Fees» / «Collect Brian's Rent» (capítulo 1): aquí guardas el ácido con el que te pagan el alquiler.", "Después funciona como el primer perista del juego: Brian paga aquí por narcóticos, joyas y billetes marcados."],
+      find: ["La puerta tiene un teclado con código (ver «¿Hay algo oculto aquí?»)."], src: ["ppx_labfees", "bb_labfees", "vgc_labfees", "egm_lockup"] },
+    L503: { what: "Casa de Brian Heder (GTADB la llama Heder's Residence), en Key Lento.", chars: ["@brian"], src: ["gtadb"] },
+    L848: { what: "Casa de Cal en Key Lento, según el nombre que le da GTADB.", chars: ["@cal"], src: ["tgw_keylento"] },
+    L1018: { what: "Bungaló de madera azul claro en Peach Palm Drive, a un paso de la casa de Jason. Entras en la misión «Pipework» (capítulo 1): Jason va a cobrar el alquiler de Brian y acaba arreglando las tuberías.",
+      todo: ["Misión «Pipework» (capítulo 1).", "Puedes volver después: la casa sigue en su sitio."], src: ["kg_mandy", "bb_mandy"] },
+    L46: { what: "Motel de Shore Drive, en Ocean Beach.", src: ["dx_scarface"] },
+    L445: { what: "Búnker en Sharktooth Island, un islote al norte de Waning Sands. Se llega en barco.", src: ["vgc_bunker"] },
+    L3749: { what: "Islote al norte de Waning Sands. Se llega en barco.", src: ["vgc_bunker"] },
+    L2731: { what: "Mansión de Starfish Island que homenajea la de Tommy Vercetti en GTA Vice City (2002). Las puertas están cerradas: el interior amueblado solo se ve por las ventanas.", src: ["mf_vercetti", "gbm_vercetti"] },
+    L3446: { what: "Bahía de los pantanos al noroeste de Key Lento. En un islote están los Fishing Shacks, escondite de la banda Kingfishers.", src: ["kg_shacks"] },
+    L265: { what: "Parque de caravanas de Pelican Valley; es uno de los robos del mapa.", src: ["mob_rv"] }
+  },
+
+  /* ------------------------------------------------------------ Secretos (con spoiler)
+   * La app solo dice que hay algo; el detalle queda oculto hasta que el usuario lo abre.
+   * at: ids de GTADB del lugar exacto, o "zone:<región>" si las guías no dan un lugar concreto.
+   * kind: tipo que se muestra sin destripar nada. status: ok | var | pos (como los puntos curados). */
+  secretKinds: {
+    misterio: ["🔮", "Misterio"], objeto: ["🎁", "Objeto oculto"], codigo: ["🔢", "Código secreto"],
+    arma: ["🔫", "Arma única"], dinero: ["💰", "Dinero escondido"], guino: ["🥚", "Easter egg"]
+  },
+  secrets: [
+    { id: "lockup-code", at: ["L4395"], kind: "codigo", status: "ok", title: "La puerta del trastero de Brian",
+      text: "El teclado de la puerta se abre con 7700: varias guías coinciden en el número.",
+      steps: ["Misión «Lab Fees» (también «Collect Brian's Rent»), capítulo 1, después de «Gone Fishing».", "Ve a Moonstone Boutique (Key Lento) a cobrar el alquiler atrasado: el dueño paga con el ácido de su laboratorio de la trastienda (código 0420).", "Trae el ácido aquí y teclea 7700 para guardarlo."],
+      reward: "600 $ (llegan más tarde al buzón de Jason) y este perista desbloqueado", src: ["ppx_labfees", "bb_labfees", "egm_lockup"] },
+    { id: "jason-stash", at: ["L266"], kind: "dinero", status: "ok", title: "Escondite bajo el suelo del dormitorio",
+      text: "Junto a la cama de Jason aparece la opción «STASH»: bajo unas tablas sueltas puedes guardar o sacar dinero. Lo que guardes ahí no se pierde si mueres o te detienen.",
+      steps: ["Ponte junto a la cama hasta que salga «STASH».", "Elige depositar o retirar."], src: ["vgc_stash", "wiki_stash"] },
+    { id: "jason-fire", at: ["L266"], kind: "misterio", status: "var", title: "Qué pasa con la casa después del capítulo 1",
+      text: "Al final del capítulo 1 Jason y Lucia tienen que abandonar la casa, que acaba quemada, y el dinero que guardaste en el escondite se pierde. Si vuelves, bajo el suelo del dormitorio queda una caja metálica con el «Rainy Day Fund» (5.000 $ fijos, guardaras lo que guardaras) y la colección de fotos de Jason.",
+      steps: ["En el capítulo 2 la zona sale en rojo por la policía: conviene esperar (más adelante se va).", "Coge del dormitorio la caja con los 5.000 $ y las fotos: mirarlas y recogerlas mejora la relación entre Jason y Lucia.", "Fuera, bajo las escaleras, está Dolores, la serpiente."],
+      reward: "5.000 $ y las fotos de Jason", src: ["vgc_stash", "mf_rainy", "ig_return", "esg_return"] },
+    { id: "jason-eggs", at: ["L266"], kind: "guino", status: "var", title: "Guiños dentro y fuera de la casa",
+      text: "El barco oxidado amarrado junto a la casa sería el que le robaron a Michael De Santa en GTA V: una guía dice que el GPS del timón muestra el mapa de Los Santos; otra solo lo da como probable. Dentro hay una foto del barco junto a la tele, el libro «Lethal by Design – A Liberty City Memoir» de Tom Everett en la mesa y una consola que parodia la PS5. De noche, la tele emite un reportaje de Weazel News sobre el Skunk Ape.",
+      src: ["rb_eggs", "mob_eggs", "gtm_eggs"] },
+    { id: "mandy-yard", at: ["L1018"], kind: "misterio", status: "var", title: "Lo que esconde la casa de Mandy",
+      text: "Rodea la casa hasta los cubos de basura: hay bidones de ácido, lejía, productos de limpieza y sierras, y un rectángulo de tierra removida que parece una tumba reciente. En el maletero de su coche hay cinta, cuerda y un cuchillo de carnicero (las guías no coinciden en qué está en el coche y qué en el patio). Las tuberías de la cocina también esconden algo raro. Que Mandy sea una asesina en serie es una teoría de los jugadores: el juego no lo confirma.",
+      steps: ["Entra durante «Pipework» (capítulo 1) o vuelve más tarde.", "Al salir en «Pipework», recoge del suelo la caja de puros Macizo que tira Mandy (opcional).", "Si vuelves después del capítulo 1 hay una escena oculta extra."],
+      src: ["kg_mandy", "bb_mandy", "dx_mandy"] },
+    { id: "sunlite-scarface", at: ["L46"], kind: "arma", status: "var", title: "La habitación de la motosierra",
+      text: "Guiño a la película «Scarface» (1983): el motel copia el de Ocean Drive donde se rodó la escena de la motosierra. Solo funciona en una franja horaria.",
+      steps: ["Ve entre las 12:00 y las 13:00 (hora del juego).", "Sube a la segunda planta: apartamento 3C, la primera puerta a la derecha al subir las escaleras (las guías varían un poco).", "Tras los disparos y la escena de huida se abre la puerta.", "Coge la subfusil del lado opuesto a la puerta y vete rápido: la policía llega enseguida."],
+      reward: "Subfusil silenciado Little Friend W-10", src: ["dx_scarface", "htr_scarface"] },
+    { id: "bunker-sharktooth", at: ["L445", "L3749"], kind: "misterio", status: "var", title: "Los búnkeres del presidente Russo",
+      text: "Cadena de acertijos que empieza en Vice City y termina en un búnker con un tanque. Este de Sharktooth Island es el primero.",
+      steps: ["Habla con José Bermúdez, el hombre acusado de matar al presidente, en el monumento Friends of Freedom de Downtown. Pregúntale qué pasó de verdad y te dará la dirección de su piso (NW 4th Avenue, Little Cuba, según una guía).", "En el piso hay planos del búnker, un discurso grabado de Russo, un teléfono con el vídeo del magnicidio y una foto que pone «Sharktooth Island».", "Puerta del búnker: 010317 (el cumpleaños de Russo, 3 de enero de 1917).", "Caja fuerte de dentro: 2975 (solo lo da una guía). Guarda la pistola legendaria Russo's 1922 y una foto con la palabra «OBSESS» al dorso.", "«OBSESS» escrito con dígitos de 7 segmentos da 085355: el código del segundo búnker (cerca de Big Pine)."],
+      reward: "Pistola Russo's 1922; al final, tanque gratis, dos pistolas únicas, un fusil de asalto y mejora permanente de Focus", src: ["vgc_bunker", "gb_bunker", "bb_tank"] },
+    { id: "bunker-bigpine", at: ["L3441"], kind: "misterio", status: "var", title: "El segundo búnker del presidente",
+      text: "Trampilla con un teclado escondido en el tronco de un árbol, pasada la arboleda del otro lado de Big Pine (al noroeste de Grassrivers). Otra guía lo sitúa en el norte de Mariana County. Es la segunda parte de la cadena que empieza en Sharktooth Island.",
+      steps: ["Código del teclado: 085355 (sale de la palabra «OBSESS»; una guía da 090607).", "Según una guía, el tanque vuelve a aparecer si lo pierdes."],
+      reward: "Tanque gratis, armas únicas y mejora permanente de Focus", src: ["bb_tank", "vgc_bunker", "gb_bunker"] },
+    { id: "cottonmouth-safe", at: ["L3748"], kind: "codigo", status: "var", title: "La caja fuerte de la caravana",
+      text: "En una caravana junto al lago hay una caja fuerte con el código 44017. Las cifras están repartidas en fotos y notas cerca de la cama; otra guía dice que en la pared y que la caja está bajo el microondas.",
+      reward: "Carta coleccionable Los Santos Pounders", src: ["tb_safe", "vgc_safes", "dx_safes"] },
+    { id: "vercetti", at: ["L2731"], kind: "guino", status: "pos", title: "Lo que se dice de la mansión",
+      text: "No se puede entrar. Una única fuente describe un acertijo que empieza en una antena de radio y acaba con la camisa y la moto de Tommy; ninguna otra guía lo confirma, así que tómalo como rumor.",
+      src: ["mf_vercetti", "gbm_vercetti"] },
+    { id: "fishing-shacks", at: ["L3446"], kind: "arma", status: "var", title: "El rifle de los Fishing Shacks",
+      text: "Los Fishing Shacks son un escondite muy vigilado de la banda Kingfishers en un islote de Wetman Bay. Se puede ir desde el capítulo 1, en barco, hidroavión o helicóptero.",
+      steps: ["Objeto clave: el rifle Kingfishers W-22 con silenciador, en un maletín abierto junto al fregadero de la casa grande del muelle (otra guía dice que en la encimera).", "Registra también bajo el suelo de la casa principal: hay más objetos de valor, armas, dinero y cocaína."],
+      reward: "Rifle Kingfishers W-22 (silenciado)", src: ["kg_shacks", "gg_shacks"] },
+    { id: "rv-revolver", at: ["L265"], kind: "arma", status: "pos", title: "El revólver de la caravana",
+      text: "En el robo de Sunrise RV Park, una de las caravanas tiene un maletín de pistola abierto con un revólver único.",
+      src: ["gg_rv", "mob_rv"] },
+    { id: "pelican-cabin", at: ["zone:grass"], kind: "arma", status: "var", title: "La cabaña ensangrentada de Pelican Valley",
+      text: "En los pantanos al suroeste de Hamlet hay una cabaña destrozada y manchada de sangre. En el suelo del edificio grande junto al agua está el revólver Swamp Bait Akulus y, cerca del porche trasero, el rifle de francotirador Cruel Huntsman's SM-69 (las guías no coinciden en el sitio exacto).",
+      reward: "Revólver Swamp Bait Akulus y rifle Cruel Huntsman's SM-69", src: ["gbm_pelican"] },
+    { id: "crabshack", at: ["zone:grass"], kind: "codigo", status: "var", title: "El cobertizo cerrado de Pelican Valley",
+      text: "En el puesto de investigación de Pelican Valley hay un cobertizo de barcas cerrado con teclado. El código es 0212.",
+      reward: "Subfusil Crabshack VF5", src: ["gg_crab", "pn_crab"] },
+    { id: "ufo-house", at: ["zone:ambrosia"], kind: "misterio", status: "var", title: "La casa del cohete",
+      text: "En el oeste de Ambrosia, cerca de la licorería, hay una casa con un cohete casero en el tejado y un OVNI dibujado en el jardín.",
+      steps: ["Ve de noche, después de las 2:00.", "Sube al tejado por la escalera de atrás y siéntate en la silla que mira al pueblo.", "De día se puede entrar en la casa: dentro hay otro misterio."],
+      src: ["dx_ufohouse", "pcg_ufo"] },
+    { id: "npc-house", at: ["zone:ambrosia"], kind: "misterio", status: "ok", title: "El NPC que sabe demasiado",
+      text: "En las calles residenciales de Belville hay una casa con valla blanca y dos palmeras: la de la foto del OVNI que apareció en 2021 en el bar Lil' Probe'Inn de GTA San Andreas – The Definitive Edition. La puerta principal está sellada, así que entra por el garaje: hay un tablón conspiranoico de alguien que cree vivir en una simulación («IT'S A SIMULATION», caras repetidas, coches que desaparecen, «Why can't I leave Leonida???»). No hace falta ninguna misión.",
+      src: ["dx_npc", "pcg_ufo"] }
+  ]
 };

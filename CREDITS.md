@@ -73,7 +73,14 @@ Leonida, GTABase, Game Rant, Mobalytics, iGeeksBlog, PowerPyx, GamesRadar, KeenG
 Athlon Sports, Gfinity, Tech4Gamers, Output Lag, Grand Heists, Space4Games, MetaForge,
 AlcastHQ, TechWiser, GTA6.house, GTA Playbook, SVG, games.gg, MMO Culture,
 Dot Esports, GTA Boss, The Games Wiki, Nerd Snack, GTA6 Land, HotCars, gta.guide, FinalBoss,
-GTA VI Tracker y GameLeap.
+GTA VI Tracker, GameLeap, VGC, eGamers, esports.gg, Red Bull, GamerTag Mythras, The Loadout,
+Hold to Reset, PlayNews, PC Gamer, GTA Boom, Technobezz y GTA Wiki.
+
+Los **secretos** (`LEONIDA_GUIDE.secrets`: códigos, objetos ocultos, armas únicas, misterios) se
+muestran siempre tras un spoiler. Cada uno indica si las guías coinciden (`ok`), discrepan en algún
+detalle (`var`) o solo lo cuenta una fuente (`pos`, «tómalo como rumor»). Que una ficha diga «no se
+conoce nada oculto» significa que ninguna de las guías consultadas cita nada allí, no que el juego
+lo garantice.
 
 - Cuando las fuentes discrepan (precios de garajes, ubicación de algún easter egg, horarios) se
   indica en la ficha (`status: 'var'` / «Las fuentes discrepan»); las posiciones que no están

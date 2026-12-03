@@ -45,6 +45,12 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 - **Fichas:** cada lugar combina su tipo (etiqueta de función de GTADB: armería, peluquería,
   gasolinera, perista…), notas concretas del lugar, el personaje vinculado, la región, los servicios
   más cercanos y las fuentes. Se puede buscar por tipo («armería», «gasolinera») o por personaje.
+- **¿Hay algo oculto aquí?:** todas las fichas responden si el lugar esconde un misterio, un objeto,
+  un código o un arma, y si hay secretos a menos de 700 m. Solo se ve el tipo (🔮 Misterio, 🎁 Objeto
+  oculto, 🔢 Código…); el detalle queda tras un spoiler que abre el usuario (o siempre abierto con
+  «Spoilers abiertos» en Filtros). La pestaña *Guía → Secretos* los reúne todos por lugar.
+- **Actualizaciones:** la app funciona sin conexión desde caché; cuando hay versión nueva se recarga
+  sola si se acaba de abrir, o muestra una barra «Actualizar».
 
 ## Desarrollo local
 
