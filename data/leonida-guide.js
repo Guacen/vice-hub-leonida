@@ -344,6 +344,35 @@ window.LEONIDA_GUIDE = {
   },
   cats: { hot: "hotel", res: "res", ind: "ind", oci: "leisure", com: "food", tie: "retail", srv: "public", nat: "nature", tra: "transit", arm: "guns", gar: "modshop", ref: "safehouse", otr: "place" },
 
+  /* Lugares sin tipo: descripción a partir del nombre (traducción del nombre en GTADB) */
+  names: [
+    ["Lifeguard", "Torre de socorrista en la playa."],
+    ["Oceanarium", "Parte del Vice City Oceanarium, el acuario y parque marino de Catalan Key."],
+    ["Cabins?\\b", "Cabaña o alojamiento rural."],
+    ["Tunnel", "Túnel."],
+    ["\\bDam\\b", "Presa."],
+    ["Water Tower", "Depósito de agua elevado."],
+    ["Bridge", "Puente."],
+    ["Church|Chapel|Cathedral", "Iglesia o capilla."],
+    ["School|Academy|University|College", "Centro educativo."],
+    ["Grandstand", "Gradas."],
+    ["Runway", "Pista de aterrizaje."],
+    ["Guard Booth|Guardhouse", "Garita de seguridad."],
+    ["Coast Guard", "Base de la guardia costera."],
+    ["Container Crane", "Grúa de contenedores del puerto."],
+    ["Radio Mast|Antenna", "Antena de radio."],
+    ["Rent|Rental", "Alquiler de vehículos o equipo."],
+    ["Restrooms", "Aseos públicos."],
+    ["Lighthouse", "Faro."],
+    ["Pier|Dock", "Muelle o embarcadero."],
+    ["Park\\b", "Parque."],
+    ["Cemetery", "Cementerio."],
+    ["Fire Station|Fire Dept", "Parque de bomberos."],
+    ["Post Office|Postal|Mail", "Oficina de correos o mensajería."],
+    ["Realty|Real Estate", "Inmobiliaria."],
+    ["Tower", "Torre o edificio en altura."]
+  ],
+
   /* Tipos que se buscan en «Cerca» */
   near: ["gas", "store", "food", "guns", "clothes", "paynspray", "modshop", "hospital", "safehouse", "transit", "fence"],
 

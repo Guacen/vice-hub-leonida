@@ -147,6 +147,26 @@
       lm.chars = tags.filter((t) => t[0] === '@' && GU.chars[t]);
       lm.kw = [GU.types[lm.type].label].concat(lm.chars.map((c) => GU.chars[c].name)).join(' ');
     });
+    // «Turn 16, Gellhorn International Raceway», «Pool, Starlet Motel»…: lugar principal cercano
+    // con el mismo nombre (se excluyen ciudades, regiones y parajes naturales).
+    const areas = new Set(G.labels.cities.concat(G.labels.regions).map((a) => a[0]));
+    const byFirst = new Map();
+    map.landmarks.forEach((l) => {
+      const k = l.name.split(',')[0].trim();
+      if (areas.has(k) || l.type === 'nature' || l.type === 'place') return;
+      if (!byFirst.has(k)) byFirst.set(k, []);
+      byFirst.get(k).push(l);
+    });
+    map.landmarks.forEach((lm) => {
+      const parts = lm.name.split(',').map((x) => x.trim());
+      if (parts.length < 2) return;
+      let best = null, bd = 1500;
+      (byFirst.get(parts[1]) || []).forEach((o) => {
+        const d = Math.hypot(o.x - lm.x, o.y - lm.y);
+        if (o !== lm && d < bd) { bd = d; best = o; }
+      });
+      lm.parent = best;
+    });
   }
   const srcLinks = (keys) => {
     if (!GU) return '';
@@ -189,20 +209,28 @@
     const g = p.anchor.replace(/^near:/, '');
     return LM_BY_GID.get(g) || null;
   }
+  const NAME_RX = GU ? (GU.names || []).map(([rx, txt]) => [new RegExp(rx, 'i'), txt]) : [];
+  const nameWhat = (lm) => { const n = lm.name.split(',')[0]; const hit = NAME_RX.find(([rx]) => rx.test(n)); return hit ? hit[1] : ''; };
   function guideBlocks(lm) {
     if (!GU) return '';
     const ty = GU.types[lm.type] || GU.types.place, pl = GU.places[lm.gid] || {}, rg = GU.regions[lm.region];
     const chars = lm.chars.map((c) => GU.chars[c]);
-    const what = [pl.what || (lm.type === 'place' && chars.length ? `Lugar vinculado a ${chars.map((c) => c.name).join(' y ')} (${chars[0].role.toLowerCase()}).` : ty.what)];
+    const par = lm.parent, pty = par && (GU.types[par.type] || GU.types.place), ppl = par && (GU.places[par.gid] || {});
+    const inherit = par && lm.type === 'place' && !chars.length; // sin tipo propio: se usa la guía del lugar principal
+    const parName = par && par.name.split(',')[0];
+    const what = [pl.what || (lm.type === 'place' && chars.length ? `Lugar vinculado a ${chars.map((c) => c.name).join(' y ')} (${chars[0].role.toLowerCase()}).`
+      : inherit ? `Parte de ${parName} (${pty.label.toLowerCase()}). ${ppl.what || pty.what}` : (lm.type === 'place' && nameWhat(lm)) || ty.what)];
     if (lm.flags.includes('n')) what.push('GTADB aún no conoce su nombre en el juego.');
     if (lm.real) what.push(`Inspirado en (mundo real, según GTADB): ${lm.real}.`);
+    const parHtml = par ? `<section class="gsec"><h4>Forma parte de</h4><ul class="near"><li><button data-action="goto" ${POI_BY_ANCHOR.has(par.gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(par.gid))}"` : `data-kind="lm" data-id="${par.i}"`}><span class="nm">${esc(parName)}</span><span class="meta">${esc(pty.label)} · ${fmtDist(Math.hypot(par.x - lm.x, par.y - lm.y))}</span></button></li></ul></section>` : '';
     const charHtml = chars.map((c) => `<div class="gchar"><b>${esc(c.name)}</b> <span class="muted">· ${esc(c.role)}</span><p>${esc(c.text)}</p></div>`).join('');
-    const links = srcLinks((pl.src || []).concat(chars.flatMap((c) => c.src || []), ty.src || [], rg ? rg.src : []).filter((k) => k !== 'gtadb'));
+    const links = srcLinks((pl.src || []).concat(chars.flatMap((c) => c.src || []), ty.src || [], inherit ? (ppl.src || []).concat(pty.src || []) : [], rg ? rg.src : []).filter((k) => k !== 'gtadb'));
     return `<section class="gsec gwhat"><h4>Qué es</h4>${what.map((w) => `<p>${esc(w)}</p>`).join('')}</section>
+      ${parHtml}
       ${charHtml ? `<section class="gsec"><h4>Personaje</h4>${charHtml}</section>` : ''}
-      ${sec('Qué puedes hacer', (pl.todo || []).concat(ty.todo || []))}
-      ${sec('Qué puedes encontrar', (pl.find || []).concat(ty.find || []))}
-      ${sec('Consejos', ty.tips)}
+      ${sec('Qué puedes hacer', (pl.todo || []).concat(ty.todo || [], inherit ? (ppl.todo || []).concat(pty.todo || []) : []))}
+      ${sec('Qué puedes encontrar', (pl.find || []).concat(ty.find || [], inherit ? (ppl.find || []).concat(pty.find || []) : []))}
+      ${sec('Consejos', (ty.tips || []).concat(inherit ? pty.tips || [] : []))}
       ${contextBlocks(lm)}
       ${links ? `<details class="gsec gsrc"><summary>Fuentes de la guía</summary><ul class="src">${links}</ul></details>` : ''}`;
   }
