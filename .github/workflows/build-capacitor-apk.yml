@@ -91,8 +91,17 @@ jobs:
       - name: Preparar Android SDK
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;${ANDROID_PLATFORM}" >/dev/null
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          # El nombre del paquete de la API 37 varía (android-37 / android-37.0): se busca en el catálogo.
+          "$SM" --list --include_obsolete 2>/dev/null | awk '{print $1}' | grep -E "^platforms;${ANDROID_PLATFORM}(\.[0-9]+)?$" | sort -uV > platforms.txt || true
+          echo "Plataformas ${ANDROID_PLATFORM} en el catálogo:"; cat platforms.txt
+          PLAT=$(tail -1 platforms.txt)
+          if [ -n "$PLAT" ]; then
+            "$SM" --install "$PLAT" >/dev/null
+          else
+            echo "::notice::sdkmanager no lista ${ANDROID_PLATFORM}; Gradle (AGP) lo descargará al compilar (licencias ya aceptadas)."
+          fi
           echo "sdk.dir=$SDK" > android/local.properties
           echo "SDK_DIR=$SDK" >> "$GITHUB_ENV"
 
