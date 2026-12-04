@@ -137,8 +137,9 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           test -f "$APK" || { echo "::error::No se generó $APK (¿sin firma?)"; ls -R android/app/build/outputs/apk || true; exit 1; }
           BT=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -1)
+          # Formato de apksigner según versión: «Signer #1 certificate SHA-256 digest: <hex>» o «V2 Signer: certificate SHA-256 digest: <hex>»
           "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
-          APK_SHA=$(awk -F': ' '/Signer #1 certificate SHA-256 digest/{print toupper($2); exit}' certs.txt | sed 's/../&:/g; s/:$//')
+          APK_SHA=$(awk '/certificate SHA-256 digest/{print toupper($NF); exit}' certs.txt | sed 's/../&:/g; s/:$//')
           if [ "$APK_SHA" != "$CAP_CERT_SHA256" ]; then echo "::error::APK firmado con $APK_SHA, se esperaba $CAP_CERT_SHA256"; exit 1; fi
           PKG=$("$BT/aapt2" dump packagename "$APK")
           if [ "$PKG" != "$APP_ID" ]; then echo "::error::Paquete $PKG, se esperaba $APP_ID"; exit 1; fi

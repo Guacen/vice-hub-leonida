@@ -144,7 +144,7 @@ jobs:
         working-directory: twa-android
         run: |
           "$SDK_DIR/build-tools/${BUILD_TOOLS}/apksigner" verify --print-certs app-release-signed.apk | tee certs.txt
-          APK_SHA=$(awk -F': ' '/certificate SHA-256 digest/{print toupper($2); exit}' certs.txt | sed 's/../&:/g; s/:$//')
+          APK_SHA=$(awk '/certificate SHA-256 digest/{print toupper($NF); exit}' certs.txt | sed 's/../&:/g; s/:$//')
           LINK_SHA=$(node -p "require('../.well-known/assetlinks.json')[0].target.sha256_cert_fingerprints.join(' ')")
           case " $LINK_SHA " in
             *" $APK_SHA "*) echo "APK firmado con la llave de assetlinks.json";;
