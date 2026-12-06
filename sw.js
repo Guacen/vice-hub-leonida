@@ -5,11 +5,11 @@
  * detalle se guardan al verse, en una caché propia con límite de tamaño.
  */
 'use strict';
-const VERSION = 'vicehub-v2.3.1';
+const VERSION = 'vicehub-v2.4.0';
 const CORE = `${VERSION}-core`;
 const RUNTIME = `${VERSION}-runtime`;
 const TILE_CACHE = 'vicehub-tiles-yanis18-v2'; // independiente de la versión de la app (v2: agua corregida + z6)
-const TILE_LIMIT = 2500;
+const TILE_LIMIT = 4000; // las teselas z7 pesan ~1,3 KB: 4.000 ≈ 6–8 MB
 const PRECACHE = [
   './',
   './index.html',

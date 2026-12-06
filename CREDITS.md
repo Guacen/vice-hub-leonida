@@ -74,11 +74,20 @@ Athlon Sports, Gfinity, Tech4Gamers, Output Lag, Grand Heists, Space4Games, Meta
 AlcastHQ, TechWiser, GTA6.house, GTA Playbook, SVG, games.gg, MMO Culture,
 Dot Esports, GTA Boss, The Games Wiki, Nerd Snack, GTA6 Land, HotCars, gta.guide, FinalBoss,
 GTA VI Tracker, GameLeap, VGC, eGamers, esports.gg, Red Bull, GamerTag Mythras, The Loadout,
-Hold to Reset, PlayNews, PC Gamer, GTA Boom, Technobezz y GTA Wiki.
+Hold to Reset, PlayNews, PC Gamer, GTA Boom, Technobezz y GTA Wiki. En la revisión de diciembre de
+2026 (easter eggs, dinero, vehículos y trucos) se añadieron Shacknews, Push Square, BGR, VICE,
+Dread Central, NoobFeed, GamesFuze, XboxPlay, GameNGuide y TimeSaver, y fuentes en otros idiomas:
+VidaExtra (ES), Dexerto Francia y PlayNews (FR), Critical Hits y Omelete (PT), GIGA (DE),
+Cyber.Sports.ru y LandOfGames (RU) y Gamerch (JA). La investigación se hizo con un buscador web:
+los enlaces no se pudieron abrir uno a uno desde el entorno de generación, así que algún enlace
+podría haber cambiado de dirección.
 
 Los **secretos** (`LEONIDA_GUIDE.secrets`: códigos, objetos ocultos, armas únicas, misterios) se
 muestran siempre tras un spoiler. Cada uno indica si las guías coinciden (`ok`), discrepan en algún
-detalle (`var`) o solo lo cuenta una fuente (`pos`, «tómalo como rumor»). Que una ficha diga «no se
+detalle (`var`) o solo lo cuenta una fuente (`pos`, «tómalo como rumor»). Las tarjetas de la guía de
+consulta usan además `est` para los recuentos sin cifra oficial («estimación comunitaria»). Las
+combinaciones de botones de los trucos no se publican porque no hay una lista verificada: muchas de
+las que circulan son de artículos anteriores al lanzamiento. Que una ficha diga «no se
 conoce nada oculto» significa que ninguna de las guías consultadas cita nada allí, no que el juego
 lo garantice.
 

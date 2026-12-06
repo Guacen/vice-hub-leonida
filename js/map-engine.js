@@ -227,11 +227,13 @@
     }
     get zMin() { return Math.min(this.w / (this.b.maxX - this.b.minX), this.h / (this.b.maxY - this.b.minY)) * 0.85; }
     /** Zoom máximo: con teselas, no ampliar más de 1,25× la resolución del nivel más detallado
-     *  (z6 = 2 px/unidad → 1,6, el tope de la interfaz). Así el mapa no se pixela al acercarse. */
+     *  medida en píxeles FÍSICOS (z7 = 4 px/unidad → 1,6 incluso en móviles con DPR 2,5).
+     *  Así el mapa no se pixela al acercarse en pantallas de alta densidad. */
     get zMax() {
       const T = this.tiles;
       if (!T) return 1.6;
-      return Math.min(1.6, Math.max(0.5, 1.25 * T.size0 * Math.pow(2, T.maxZ) / (2 * T.half)));
+      const res = T.size0 * Math.pow(2, T.maxZ) / (2 * T.half); // px por unidad de juego
+      return Math.min(1.6, Math.max(0.5, 1.25 * res / Math.max(1, this.dpr)));
     }
     invalidate(ms) {
       this.dirty = true;
@@ -730,29 +732,45 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
+      const sparse = T.sparseFrom || Infinity;
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
-          if (!this._hasTile(L, tx, ty)) continue; // océano uniforme: ya pintado
+          const has = this._hasTile(L, tx, ty);
+          if (!has && L < sparse) continue; // océano uniforme: ya pintado
           const a = this.worldToScreen(tx * unit - half, half - ty * unit);
           const b = this.worldToScreen((tx + 1) * unit - half, half - (ty + 1) * unit);
           const X0 = Math.round(a.x * d), Y0 = Math.round(a.y * d);
           const DW = Math.round(b.x * d) - X0, DH = Math.round(b.y * d) - Y0;
-          const e = this._tile(L, tx, ty, true);
-          if (e.ok) { ctx.drawImage(e.img, X0, Y0, DW, DH); continue; }
-          // Mientras carga: recorte ampliado del antecesor más cercano ya disponible
-          for (let k = 1; L - k >= T.minZ; k++) {
-            const f = 1 << k, ax = Math.floor(tx / f), ay = Math.floor(ty / f);
-            if (!this._hasTile(L - k, ax, ay)) break;
-            const pe = this._tile(L - k, ax, ay, false);
-            if (pe && pe.ok) {
-              const sz = T.tile / f;
-              ctx.drawImage(pe.img, (tx - ax * f) * sz, (ty - ay * f) * sz, sz, sz, X0, Y0, DW, DH);
-              break;
-            }
+          if (has) {
+            const e = this._tile(L, tx, ty, true);
+            if (e.ok) { ctx.drawImage(e.img, X0, Y0, DW, DH); continue; }
           }
+          // Mientras carga (o nivel disperso sin tesela propia): recorte ampliado del antecesor
+          this._drawAncestor(ctx, L, tx, ty, X0, Y0, DW, DH, !has);
         }
       }
       ctx.restore();
+    }
+    /** Dibuja el recorte del antecesor más cercano ya cargado. En los niveles dispersos
+     *  (≥ sparseFrom) una tesela ausente no es océano: se sube hasta encontrar la madre y,
+     *  si `request`, se pide la primera existente para que se vea nítida en cuanto cargue. */
+    _drawAncestor(ctx, L, tx, ty, X0, Y0, DW, DH, request) {
+      const T = this.tiles, sparse = T.sparseFrom || Infinity;
+      let ask = request;
+      for (let k = 1; L - k >= T.minZ; k++) {
+        const Lk = L - k, f = 1 << k, ax = Math.floor(tx / f), ay = Math.floor(ty / f);
+        if (!this._hasTile(Lk, ax, ay)) {
+          if (Lk >= sparse) continue; // nivel disperso: seguir subiendo
+          return; // océano
+        }
+        const pe = this._tile(Lk, ax, ay, ask);
+        ask = false;
+        if (pe && pe.ok) {
+          const sz = T.tile / f;
+          ctx.drawImage(pe.img, (tx - ax * f) * sz, (ty - ay * f) * sz, sz, sz, X0, Y0, DW, DH);
+          return;
+        }
+      }
     }
 
     _eachVisibleLm(view, fn) {

@@ -9,8 +9,12 @@ Licencia: CC BY 4.0 — "GTA VI Map Tiles (CC BY 4.0) — https://map.gtadb.org"
 atribución: gtadb.org y todos sus colaboradores (incluido el autor del mapa).
 
 Cambios realizados (requisito CC BY 4.0):
-  * Nivel 5 limpiado y nivel 6 nuevo (x2) con superresolución Real-ESRGAN
-    (modelo realesr-animevideov3, BSD-3-Clause; inferencia con onnxruntime).
+  * Nivel 5 limpiado y niveles 6 (x2) y 7 (x4) nuevos con superresolución
+    Real-ESRGAN (modelo realesr-animevideov3, BSD-3-Clause; inferencia con
+    onnxruntime). El nivel 7 es la salida x4 sin reducir (4 px por unidad:
+    1:1 en pantallas de móvil al zoom máximo) y es disperso: solo se guardan
+    las teselas que aportan detalle frente al nivel 6 ampliado; en el resto
+    el motor dibuja la tesela madre.
   * Recoloreado del agua (azul -> turquesa) y océano profundo uniforme.
   * Se eliminan la leyenda/créditos incrustados y la barra de escala (se
     sustituyen por agua); los créditos se muestran en la app.
@@ -19,7 +23,9 @@ Cambios realizados (requisito CC BY 4.0):
 
 Uso (solo lee imágenes y pesos como datos; sin red):
   python3 tools/build_tiles.py <dir yanis,18> tiles/leonida data/leonida-tiles.js [landmask.npy] [realesr-animevideov3.pth]
-  (sin el .pth se omite el nivel 6 y el nivel 5 se toma tal cual)
+  (sin el .pth se omiten los niveles 6-7 y el nivel 5 se toma tal cual)
+  Variable opcional ONLY_LEVELS=7 para escribir solo esos niveles (el índice
+  se genera completo).
 """
 import base64
 import json
@@ -108,12 +114,42 @@ def context_tile(level, tx, ty, deep):
     return big[256 - m:512 + m, 256 - m:512 + m]
 
 
-def save_tile(out_dir, z, tx, ty, out, deep_t):
-    if np.abs(out.astype(int) - deep_t.round().astype(int)).max() <= 3:
+QUALITY = {7: 70, 6: 74, 5: 74}
+ONLY = {int(v) for v in os.environ.get("ONLY_LEVELS", "").split(",") if v.strip()}
+SPARSE_FROM = 7  # niveles >= SPARSE_FROM: tesela ausente = usar la madre (no océano)
+
+
+def is_ocean(out, deep_t):
+    return np.abs(out.astype(int) - deep_t.round().astype(int)).max() <= 3
+
+
+def save_tile(out_dir, z, tx, ty, out, deep_t, kept=None):
+    """Guarda la tesela (WebP). Devuelve bytes escritos o 0 si es océano uniforme."""
+    if is_ocean(out, deep_t):
         return 0  # océano uniforme: lo pinta el motor
+    if kept is not None:
+        kept.setdefault(z, set()).add((tx, ty))
+    if ONLY and z not in ONLY:
+        return 1
     dst = os.path.join(out_dir, str(z), f"{tx}_{ty}.webp")
-    Image.fromarray(out).save(dst, "WEBP", quality=74 if z >= 5 else 72, method=5)
+    Image.fromarray(out).save(dst, "WEBP", quality=QUALITY.get(z, 72), method=5)
     return os.path.getsize(dst)
+
+
+def webp_roundtrip(out, z):
+    """La tesela tal y como la verá el navegador (tras la compresión WebP)."""
+    import io
+    buf = io.BytesIO()
+    Image.fromarray(out).save(buf, "WEBP", quality=QUALITY.get(z, 72), method=5)
+    buf.seek(0)
+    return np.asarray(Image.open(buf).convert("RGB"), dtype=float)
+
+
+def adds_detail(child, parent_quadrant):
+    """¿La tesela hija (256 px) aporta detalle frente a la madre ampliada x2?"""
+    up = np.asarray(Image.fromarray(parent_quadrant.astype(np.uint8)).resize((256, 256), Image.BILINEAR), dtype=float)
+    diff = np.abs(child.astype(float) - up).max(-1)
+    return np.percentile(diff, 99.5) > 18 or diff.mean() > 2.8
 
 
 def main(src, out_dir, js_path, mask_path=None, model_path=None):
@@ -148,6 +184,7 @@ def main(src, out_dir, js_path, mask_path=None, model_path=None):
         os.makedirs(os.path.join(out_dir, str(z)), exist_ok=True)
         if z == 5 and up:
             os.makedirs(os.path.join(out_dir, "6"), exist_ok=True)
+            os.makedirs(os.path.join(out_dir, "7"), exist_ok=True)
         level = {(tx, ty): p for tx, ty, p in tiles[z]}
         for i, (tx, ty, p) in enumerate(sorted(tiles[z])):
             total += 1
@@ -161,15 +198,29 @@ def main(src, out_dir, js_path, mask_path=None, model_path=None):
                 big = up(context_tile(level, tx, ty, deep))[m4:m4 + 1024, m4:m4 + 1024]
                 img = Image.fromarray(big)
                 half = np.asarray(img.resize((512, 512), Image.LANCZOS), dtype=float)
+                z6seen = {}
                 for sy in (0, 1):
                     for sx in (0, 1):
                         sub = half[sy * 256:(sy + 1) * 256, sx * 256:(sx + 1) * 256]
                         wx, wy = world_grid(6, tx * 2 + sx, ty * 2 + sy)
                         out, _ = grade(sub, wx, wy)
-                        b = save_tile(out_dir, 6, tx * 2 + sx, ty * 2 + sy, out, grade.deep_t)
-                        if b:
-                            size += b
-                            kept_tiles.setdefault(6, set()).add((tx * 2 + sx, ty * 2 + sy))
+                        b = save_tile(out_dir, 6, tx * 2 + sx, ty * 2 + sy, out, grade.deep_t, kept_tiles)
+                        size += b
+                        # Lo que el motor mostraría sin nivel 7: la tesela 6 (u océano) ampliada
+                        z6seen[(sx, sy)] = webp_roundtrip(out, 6) if b else np.broadcast_to(grade.deep_t, (256, 256, 3))
+                # Nivel 7: salida x4 sin reducir, solo donde aporta detalle
+                full = big.astype(float)
+                for sy in range(4):
+                    for sx in range(4):
+                        sub = full[sy * 256:(sy + 1) * 256, sx * 256:(sx + 1) * 256]
+                        wx, wy = world_grid(7, tx * 4 + sx, ty * 4 + sy)
+                        out7, _ = grade(sub, wx, wy)
+                        if is_ocean(out7, grade.deep_t):
+                            continue
+                        par = z6seen[(sx // 2, sy // 2)]
+                        q = par[(sy % 2) * 128:(sy % 2 + 1) * 128, (sx % 2) * 128:(sx % 2 + 1) * 128]
+                        if adds_detail(out7, q):
+                            size += save_tile(out_dir, 7, tx * 4 + sx, ty * 4 + sy, out7, grade.deep_t, kept_tiles)
                 rgb = np.asarray(img.resize((256, 256), Image.LANCZOS), dtype=float)
                 if i % 200 == 0:
                     print("  z5", i, "/", len(tiles[z]), flush=True)
@@ -177,10 +228,7 @@ def main(src, out_dir, js_path, mask_path=None, model_path=None):
                 rgb = rgb8.astype(float)
             wx, wy = world_grid(z, tx, ty)
             out, _ = grade(rgb, wx, wy)
-            b = save_tile(out_dir, z, tx, ty, out, grade.deep_t)
-            if b:
-                size += b
-                kept_tiles.setdefault(z, set()).add((tx, ty))
+            size += save_tile(out_dir, z, tx, ty, out, grade.deep_t, kept_tiles)
         print("z", z, "tiles", len(tiles[z]), "kept", len(kept_tiles.get(z, ())), flush=True)
 
     levels = {}
@@ -202,15 +250,16 @@ def main(src, out_dir, js_path, mask_path=None, model_path=None):
         "attribution": "gtadb.org y todos sus colaboradores",
         "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
         "via": SRC_ID,
-        "changes": "Nivel 5 limpiado y nivel 6 generado con superresolución (Real-ESRGAN, BSD-3), agua recoloreada a turquesa, leyenda y escala eliminadas, recodificación WebP, teselas de océano uniformes omitidas.",
+        "changes": "Nivel 5 limpiado y niveles 6-7 generados con superresolución (Real-ESRGAN, BSD-3), agua recoloreada a turquesa, leyenda y escala eliminadas, recodificación WebP, teselas de océano uniformes omitidas.",
     }
     js = ("/* Generado por tools/build_tiles.py — NO EDITAR A MANO.\n"
           " * Índice de la capa base ilustrada (tiles/leonida/{z}/{x}_{y}.webp).\n"
           " * Teselas: Yanis — GTA VI Community Map V18 · GTA VI Map Tiles (CC BY 4.0) — https://map.gtadb.org\n"
-          " * Cambios: niveles 5-6 con superresolución, agua recoloreada, leyenda/escala eliminadas, WebP.\n */\n"
+          " * Cambios: niveles 5-7 con superresolución, agua recoloreada, leyenda/escala eliminadas, WebP.\n"
+          " * Los niveles >= sparseFrom son dispersos: tesela ausente = ampliar la madre.\n */\n"
           "window.LEONIDA_TILES = " + json.dumps({
               "meta": meta, "path": "./tiles/leonida/", "ext": "webp", "tile": 256, "size0": MAP_PX0,
-              "half": HALF, "minZ": 0, "maxZ": max(levels), "ocean": ocean, "levels": levels,
+              "half": HALF, "minZ": 0, "maxZ": max(levels), "sparseFrom": SPARSE_FROM, "ocean": ocean, "levels": levels,
           }, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(js_path, "w", encoding="utf-8").write(js)
     print("tiles", total, "kept", kept, "bytes", size)

@@ -52,7 +52,7 @@
     minutes: 150, weather: 'Despejado', live: true,
     mapCounty: 'Todos', mapCat: 'Todos',
     radarFilter: 'Todos', checkQuery: '', checkStatus: 'Todos',
-    baseCat: 'garajes',
+    baseCat: 'dinero',
     selected: null, routeTarget: null
   };
 
@@ -216,7 +216,7 @@
   // Cada ficha responde «¿hay algo oculto aquí?» sin destripar nada: solo dice el tipo
   // (misterio, objeto oculto, código…) y el detalle queda dentro de un <details> que abre el usuario.
   const SK = (GU && GU.secretKinds) || {};
-  const SSTATUS = { ok: '✓ Coinciden varias guías', var: '≈ Las guías discrepan en algún detalle', pos: '? Solo lo cuenta una fuente: tómalo como rumor' };
+  const SSTATUS = { ok: '✓ Coinciden varias guías', var: '≈ Las guías discrepan en algún detalle', pos: '? Solo lo cuenta una fuente: tómalo como rumor', est: '≈ Estimación comunitaria: no hay cifra oficial' };
   const SECRETS = [];
   if (GU) {
     (GU.secrets || []).forEach((x) => {
@@ -503,6 +503,14 @@
     const label = GU && lm.type && lm.type !== 'place' && lm.fn ? GU.types[lm.type].label : st.label;
     searchIndex.push({ sel: { kind: 'lm', id: lm.i }, name: lm.name.split(',')[0], meta: `${label} · ${lm.name.split(',').slice(1).join(',').trim() || 'Leonida'}`, color: st.color, glyph: lm.glyph || st.glyph, hay: norm(`${lm.name} ${lm.real} ${lm.kw || ''}`), boost: (lm.flags.includes('u') ? 0 : 1) + (lm.fn ? 1 : 0) });
   });
+  // Fichas de la guía (dinero, vehículos, trucos…): «Infernus» o «banco» llevan a su ficha.
+  // Los secretos no se indexan: su título ya es un spoiler.
+  const CARD_LOOK = { dinero: ['cash', '#16a34a'], vehiculos: ['car', '#0284c7'], garajes: ['key', '#d97706'], cien: ['check', '#7c3aed'], equipo: ['target', '#dc2626'], consejos: ['star', '#db2777'] };
+  D.catalogTabs.forEach(([cat, label]) => (D.catalog[cat] || []).forEach((it, i) => {
+    const [glyph, color] = CARD_LOOK[cat] || ['star', '#475569'];
+    searchIndex.push({ sel: { kind: 'card', id: `${cat}:${i}` }, name: it.name, meta: `Guía · ${label.replace(/^\S+\s+/, '')}${it.subtitle ? ' · ' + it.subtitle : ''}`, color, glyph,
+      hay: norm([it.name, it.subtitle, it.text, label].concat(it.list || [], it.steps || []).join(' ')), boost: 1 });
+  }));
   const areaIndex = G.labels.districts.concat(G.labels.cities, G.labels.regions).filter((v, i, a) => a.findIndex((w) => w[0] === v[0]) === i)
     .map(([name, x, y]) => ({ area: true, name, x, y, hay: norm(name) }));
 
@@ -523,7 +531,7 @@
     const hits = searchIndex.map((it) => [score(it), it]).filter((s) => s[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 25).map((s) => s[1]);
     if (!areas.length && !hits.length) { list.innerHTML = '<li class="no-res">Sin resultados</li>'; list.hidden = false; return; }
     list.innerHTML = areas.map((a) => `<li><button data-action="goto-area" data-x="${a.x}" data-y="${a.y}" role="option"><span class="sw" data-c="#0f172a">${icon('pin')}</span><span><span class="nm">${esc(a.name)}</span><span class="meta">Zona · centroide GTADB</span></span></button></li>`).join('')
-      + hits.map((h) => `<li><button data-action="goto" data-kind="${h.sel.kind}" data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}">${icon(h.glyph)}</span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
+      + hits.map((h) => `<li><button ${h.sel.kind === 'card' ? 'data-action="goto-card"' : `data-action="goto" data-kind="${h.sel.kind}"`} data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}">${icon(h.glyph)}</span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
     paintSwatches(list);
     list.hidden = false;
   }
@@ -536,7 +544,8 @@
   }
   function reelActive(r) {
     const { dec } = clock(state.minutes);
-    return dec >= r.startH && dec < r.endH && (r.reqWeather === 'Cualquiera' || r.reqWeather === state.weather);
+    const on = r.startH <= r.endH ? dec >= r.startH && dec < r.endH : dec >= r.startH || dec < r.endH; // franjas que cruzan la medianoche
+    return on && (r.reqWeather === 'Cualquiera' || r.reqWeather === state.weather);
   }
   function renderClock() {
     const c = clock(state.minutes), active = D.reels.filter(reelActive);
@@ -565,7 +574,10 @@
     nest: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#0b1630"/><path d="M120,330 L104,120 L136,120 Z" fill="none" stroke="#475569" stroke-width="4"/><path d="M110,250 L130,200 M130,250 L110,200 M108,180 L132,150" stroke="#334155" stroke-width="3"/><circle cx="120" cy="70" r="5" fill="#ef4444"/><path d="M74,118 Q120,148 166,118 L158,104 Q120,124 82,104 Z" fill="#7c5a33"/><ellipse cx="102" cy="104" rx="11" ry="14" fill="#f472b6"/><ellipse cx="121" cy="100" rx="11" ry="14" fill="#22d3ee"/><ellipse cx="140" cy="104" rx="11" ry="14" fill="#fde047"/></svg>',
     scoop: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#071a2b"/><path d="M40,40 L40,170 M40,48 L210,48 M160,48 L160,120" stroke="#f59e0b" stroke-width="5" fill="none"/><rect x="136" y="120" width="50" height="22" fill="#0ea5e9"/><rect x="18" y="210" width="104" height="44" fill="#ec4899"/><rect x="122" y="210" width="104" height="44" fill="#22d3ee"/><rect x="40" y="254" width="104" height="44" fill="#8b5cf6"/><rect x="144" y="254" width="90" height="44" fill="#f59e0b"/><text x="70" y="238" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="900" font-size="18">SCOOP</text></svg>',
     bigfoot: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#06261d"/><path d="M145,45 L125,115 L145,115 L120,185" stroke="#22d3ee" stroke-width="2.5" fill="none"/><circle cx="118" cy="132" r="16" fill="#05090c"/><path d="M84,265 L92,152 L144,152 L154,265 Z" fill="#05090c"/><circle cx="112" cy="130" r="2.5" fill="#f59e0b"/><circle cx="124" cy="130" r="2.5" fill="#f59e0b"/></svg>',
-    ufo: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#061224"/><circle cx="120" cy="165" r="72" fill="#0e7490" opacity=".3"/><ellipse cx="120" cy="165" rx="54" ry="22" fill="#083344" stroke="#22d3ee" stroke-width="2.5"/><circle cx="120" cy="165" r="14" fill="#22d3ee" opacity=".7"/></svg>'
+    ufo: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#061224"/><circle cx="120" cy="165" r="72" fill="#0e7490" opacity=".3"/><ellipse cx="120" cy="165" rx="54" ry="22" fill="#083344" stroke="#22d3ee" stroke-width="2.5"/><circle cx="120" cy="165" r="14" fill="#22d3ee" opacity=".7"/></svg>',
+    portal: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#12051f"/><ellipse cx="120" cy="165" rx="70" ry="108" fill="none" stroke="#ec4899" stroke-width="5"/><ellipse cx="120" cy="165" rx="52" ry="86" fill="none" stroke="#22d3ee" stroke-width="3.5"/><ellipse cx="120" cy="165" rx="34" ry="62" fill="#7c3aed" opacity=".45"/><path d="M58,330 L60,252 M60,252 Q40,238 22,246 M60,252 Q80,234 98,242 M60,252 Q56,230 44,220" stroke="#090514" stroke-width="6" fill="none" stroke-linecap="round"/></svg>',
+    ghostship: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#06121f"/><path d="M50,118 L240,70 L240,150 Z" fill="#fde047" opacity=".16"/><rect x="34" y="120" width="18" height="150" fill="#1e293b"/><rect x="30" y="106" width="26" height="14" fill="#fde047"/><path d="M0,270 Q60,262 120,270 T240,270 L240,340 L0,340 Z" fill="#0b2a3a"/><g opacity=".55" fill="#a5f3fc"><path d="M110,250 L210,250 L196,270 L124,270 Z"/><path d="M158,248 L158,150 L196,236 Z"/><path d="M150,248 L150,170 L118,236 Z"/></g></svg>',
+    tmnt: '<svg viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice"><rect width="240" height="340" fill="#071a12"/><circle cx="120" cy="150" r="92" fill="#0f2e22" stroke="#14532d" stroke-width="8"/><ellipse cx="120" cy="262" rx="88" ry="16" fill="#84cc16" opacity=".55"/><circle cx="78" cy="226" r="14" fill="#166534"/><rect x="66" y="220" width="24" height="5" fill="#3b82f6"/><circle cx="106" cy="232" r="14" fill="#166534"/><rect x="94" y="226" width="24" height="5" fill="#ef4444"/><circle cx="134" cy="232" r="14" fill="#166534"/><rect x="122" y="226" width="24" height="5" fill="#a855f7"/><circle cx="162" cy="226" r="14" fill="#166534"/><rect x="150" y="220" width="24" height="5" fill="#f97316"/></svg>'
   };
 
   function buildRadarFilters() {
@@ -692,7 +704,6 @@
   /* ============================ Guía de consulta ============================ */
   function renderBase() {
     const tabs = D.catalogTabs.concat(SECRETS.length ? [['secretos', '🔒 Secretos']] : []);
-    $('base-tabs').style.gridTemplateColumns = `repeat(${tabs.length}, auto)`;
     if (!D.catalog[state.baseCat] && !(state.baseCat === 'secretos' && SECRETS.length)) state.baseCat = D.catalogTabs[0][0];
     $('base-tabs').innerHTML = tabs.map(([k, label]) => `<button class="seg-btn ${k === state.baseCat ? 'is-on' : ''}" data-action="base-cat" data-cat="${k}" role="radio" aria-checked="${k === state.baseCat}">${esc(label)}</button>`).join('');
     if (state.baseCat === 'secretos') {
@@ -712,17 +723,27 @@
         const kinds = [...new Set(list.map((y) => kindOf(y).join(' ')))].join(' · ');
         return `<article class="db-card"><div><span class="kicker cyan">${esc(kinds)}</span><h3 class="db-name">${esc(place)}</h3></div>${list.map((y) => spoilerHtml(y)).join('')}${go ? `<div class="btn-row">${go}</div>` : ''}</article>`;
       }).join('');
-    } else $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it) => {
+    } else $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it, i) => {
+      // Botones al mapa: punto curado, lugares GTADB (uno o varios) o zona aproximada
+      const lmGo = [].concat(it.lm || []).map((g) => LM_BY_GID.get(g)).filter(Boolean).map((l) =>
+        `<button class="btn btn-ghost" data-action="goto" ${POI_BY_ANCHOR.has(l.gid) ? `data-kind="poi" data-id="${esc(POI_BY_ANCHOR.get(l.gid))}"` : `data-kind="lm" data-id="${l.i}"`}>🧭 ${esc(l.name.split(',')[0])}</button>`).join('');
       const go = it.poiId && POI.has(it.poiId)
         ? `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(it.poiId)}" data-route="1">🧭 Ver en mapa</button>`
-        : it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver zona (≈ ${esc(it.at.label)})</button>` : '';
-      return `<article class="db-card">
+        : lmGo || (it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver zona (≈ ${esc(it.at.label)})</button>` : '');
+      const facts = it.facts && it.facts.length ? `<dl class="facts">${it.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+      return `<article class="db-card" data-card="${esc(state.baseCat)}:${i}">
         <div class="row-between"><div><span class="kicker cyan">${esc(it.subtitle)}</span><h3 class="db-name">${esc(it.name)}</h3></div><span class="price">${esc(it.price)}</span></div>
-        <dl class="facts">${it.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${it.text ? `<p class="db-text">${esc(it.text)}</p>` : ''}
+        ${it.steps && it.steps.length ? `<ol class="db-list">${it.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+        ${it.list && it.list.length ? `<ul class="db-list">${it.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+        ${facts}
+        ${it.status && SSTATUS[it.status] ? `<p class="claim">${esc(SSTATUS[it.status])}</p>` : ''}
         ${it.src && it.src.length ? `<details class="gsec gsrc"><summary>Fuentes</summary><ul class="src">${srcLinks(it.src)}</ul></details>` : ''}
         ${go ? `<div class="btn-row">${go}</div>` : ''}
       </article>`;
     }).join('');
+    const on = $('base-tabs').querySelector('.is-on');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
     const counts = {};
     map.landmarks.forEach((l) => { counts[l.cat] = (counts[l.cat] || 0) + 1; });
@@ -840,6 +861,18 @@
         if (t.closest('#search-results')) { $('map-search').value = ''; runSearch(''); $('map-search').blur(); }
         const sel = { kind: t.dataset.kind, id: t.dataset.kind === 'lm' ? +id : id };
         jumpTo(sel, sel.kind === 'lm' ? 0.6 : 0.45, t.dataset.route === '1');
+        break;
+      }
+      case 'goto-card': {
+        const [cat] = id.split(':');
+        $('search-results').hidden = true; $('map-search').value = ''; runSearch(''); $('map-search').blur();
+        if (!D.catalog[cat]) break;
+        state.baseCat = cat; renderBase(); switchTab('base');
+        const card = $('base-grid').querySelector(`[data-card="${CSS.escape(id)}"]`);
+        if (card) {
+          card.scrollIntoView({ block: 'center' });
+          card.classList.remove('is-flash'); void card.offsetWidth; card.classList.add('is-flash');
+        }
         break;
       }
       case 'goto-area':

@@ -19,12 +19,13 @@ data/leonida-tiles.js   GENERADO: índice de teselas (qué teselas existen, atri
 data/leonida-geo.js     GENERADO: 1.942 lugares GTADB (CC BY 4.0, con etiquetas de función) + costa/condados/GPS derivados
 data/leonida-guide.js   Guía por tipo de lugar, región, personaje y lugar concreto, con fuentes enlazadas
 data/leonida-data.js    Condados, puntos curados (easter eggs, refugios, garajes, armas, actividades) y guía de consulta
+                        (dinero, vehículos, garajes, 100 %, equipo, trucos y consejos)
 js/map-engine.js        Motor Canvas HiDPI: teselas con caché LRU, clústeres, inercia, pinch, estilos, A* GPS
 js/app.js               Mapa (buscador, filtros, fichas con guía), reloj, radar, checklist, guía de consulta, SW
 sw.js                   Service Worker cache-first (offline; teselas 0–2 precacheadas, el resto al verse)
 manifest.webmanifest    PWA "Vice Hub", tema #090514, standalone
 tools/build_tiles.py    Script reproducible que genera tiles/leonida y data/leonida-tiles.js
-tools/srvgg.py          Superresolución ×4 (Real-ESRGAN compacto) para el nivel z6, vía onnxruntime
+tools/srvgg.py          Superresolución ×4 (Real-ESRGAN compacto) para los niveles z6 y z7, vía onnxruntime
 tools/pthload.py        Lector restringido de pesos .pth (sin pickle arbitrario)
 tools/build_leonida_data.py  Script reproducible que genera data/leonida-geo.js
 .github/workflows/deploy-pages.yml  Validación + despliegue en GitHub Pages en cada push a main
@@ -40,8 +41,11 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
   colores por categoría (tocar = acercar o listar).
 - **Progreso:** «N de M descubrimientos» suma secretos descubiertos y lugares marcados como visitados
   (se guardan en `localStorage` y se exportan/importan en JSON).
-- **Zoom sin pixelar:** el nivel z6 (2 px por unidad de juego) se genera con superresolución; el zoom
-  máximo se limita a 1,25× la resolución del nivel más detallado disponible.
+- **Zoom sin pixelar:** los niveles z6 (2 px por unidad de juego) y z7 (4 px por unidad) se generan con
+  superresolución. El z7 es *disperso*: solo se publican las teselas en las que la superresolución añade
+  detalle real; donde falta, el motor amplía la tesela madre (`sparseFrom` en `data/leonida-tiles.js`).
+  El zoom máximo tiene en cuenta la densidad de píxeles de la pantalla (1,25× la resolución del nivel
+  más detallado en píxeles físicos), así que en móviles no se amplía nunca una tesela más de la cuenta.
 - **Fichas:** cada lugar combina su tipo (etiqueta de función de GTADB: armería, peluquería,
   gasolinera, perista…), notas concretas del lugar, el personaje vinculado, la región, los servicios
   más cercanos y las fuentes. Se puede buscar por tipo («armería», «gasolinera») o por personaje.
@@ -51,6 +55,18 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
   «Spoilers abiertos» en Filtros). La pestaña *Guía → Secretos* los reúne todos por lugar.
 - **Actualizaciones:** la app funciona sin conexión desde caché; cuando hay versión nueva se recarga
   sola si se acaba de abrir, o muestra una barra «Actualizar».
+
+### Guía de consulta
+
+Pestañas *Dinero* (ruta por capítulos, operaciones ilegales, peristas, joyerías, bancos y cámaras,
+venta de coches), *Vehículos* (herramientas de robo, coches raros con su ubicación, motos, aviones,
+base militar, tanques, barcos y colección Standout), *Garajes*, *100 %*, *Equipo*, *Trucos* (cómo se
+activan y desbloquean, mejoras permanentes, trofeos, recuentos) y *🔒 Secretos*. Cada tarjeta indica
+si las guías coinciden (✓), discrepan (≈), si solo lo cuenta una fuente (?) o si es una estimación
+comunitaria, y enlaza sus fuentes. Las combinaciones de botones de los trucos no se publican: muchas de
+las que circulan se inventaron antes del lanzamiento; el juego las muestra en Progreso → Trucos.
+El buscador del mapa también encuentra estas tarjetas («Infernus», «banco», «tanque»…) y abre la
+pestaña en la tarjeta; los secretos no se indexan para no destripar nada.
 
 ## Desarrollo local
 
@@ -62,8 +78,9 @@ Regenerar datos y teselas (requiere una copia local de `github.com/rolux/gtadb.o
 los scripts solo leen JSON/imágenes como datos y no usan la red):
 
 ```bash
-# El 5.º argumento (opcional) son los pesos realesr-animevideov3.pth de Real-ESRGAN (BSD-3) para el z6;
-# requiere onnxruntime. Sin él se generan los niveles 0–5 como antes. ~1 h en CPU.
+# El 5.º argumento (opcional) son los pesos realesr-animevideov3.pth de Real-ESRGAN (BSD-3) para z6 y z7;
+# requiere onnxruntime. Sin él se generan los niveles 0–5. ~1,5 h en CPU.
+# ONLY_LEVELS=7 escribe solo las teselas de ese nivel (el índice se genera completo igualmente).
 python3 -I tools/build_tiles.py gtadb.org/maps/tiles/6/yanis,18 tiles/leonida data/leonida-tiles.js landmask.npy realesr-animevideov3.pth
 python3 -I tools/build_leonida_data.py gtadb.org/map/data/6/landmarks.json place-labels.json data/leonida-geo.js landmask.npy
 ```

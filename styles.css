@@ -305,6 +305,12 @@ details.gsec .gsec { background: transparent; border: 0; padding: 4px 0 0; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: 12px; }
 .facts dt { color: var(--dim); font: 700 10px/1.6 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; }
 .facts dd { margin: 0; color: #e2e8f0; overflow-wrap: anywhere; }
+.db-text { margin: 0; font-size: 12.5px; color: #cbd5e1; }
+.db-list { margin: 0; padding: 0 0 0 18px; display: grid; gap: 4px; font-size: 12.5px; color: #e2e8f0; }
+.db-list li::marker { color: var(--cyan); font-weight: 700; }
+/* Pestañas de la guía: con 7 secciones se reparten en dos filas en el móvil */
+#base-tabs { display: flex; flex-wrap: wrap; gap: 3px; }
+#base-tabs .seg-btn { flex: 1 1 auto; white-space: nowrap; }
 
 /* ---------- Radar (reels) ---------- */
 .reel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -373,6 +379,8 @@ details.gsec .gsec { background: transparent; border: 0; padding: 4px 0 0; }
 .db-card { display: grid; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(18, 14, 41, .92); border: 1px solid var(--line); }
 .db-name { font-family: var(--f-display); font-weight: 800; font-size: 21px; text-transform: uppercase; margin: 2px 0 0; line-height: 1; }
 .db-card .row-between { align-items: flex-start; gap: 10px; }
+.db-card.is-flash { animation: card-flash 1.8s ease-out; }
+@keyframes card-flash { 0%, 40% { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(34, 211, 238, .55), 0 0 26px rgba(34, 211, 238, .3); } 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); } }
 .price { flex: 0 0 auto; white-space: nowrap; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, .45); background: var(--bg); color: var(--amber); font: 700 10.5px var(--f-mono); }
 
 /* ---------- Toast / splash / legal ---------- */
