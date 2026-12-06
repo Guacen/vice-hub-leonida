@@ -43,7 +43,7 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
   (se guardan en `localStorage` y se exportan/importan en JSON).
 - **Zoom sin pixelar:** los niveles z6 (2 px por unidad de juego) y z7 (4 px por unidad) se generan con
   superresolución. El z7 es *disperso*: solo se publican las teselas en las que la superresolución añade
-  detalle real; donde falta, el motor amplía la tesela madre (`sparseFrom` en `data/leonida-tiles.js`).
+  detalle real (16.070 teselas, 22,7 MB); donde falta, el motor amplía la tesela madre (`sparseFrom` en `data/leonida-tiles.js`).
   El zoom máximo tiene en cuenta la densidad de píxeles de la pantalla (1,25× la resolución del nivel
   más detallado en píxeles físicos), así que en móviles no se amplía nunca una tesela más de la cuenta.
 - **Fichas:** cada lugar combina su tipo (etiqueta de función de GTADB: armería, peluquería,

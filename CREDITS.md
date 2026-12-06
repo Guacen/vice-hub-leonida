@@ -20,14 +20,18 @@ sus respectivos propietarios.
     créditos se muestran en la app (chip «MAPA» y pie del mapa).
   - Agua detectada con una máscara más estricta (azul claramente dominante sobre rojo y verde) para
     no teñir tejados ni piscinas azules.
-  - **Nivel extra de detalle (z6, 2 px por unidad) generado por superresolución ×4** de las teselas
-    z5 con el modelo *Real-ESRGAN realesr-animevideov3* (SRVGGNetCompact, © Xintao Wang et al.,
+  - **Niveles extra de detalle (z6 y z7) generados por superresolución ×4** de las teselas z5 con
+    el modelo *Real-ESRGAN realesr-animevideov3* (SRVGGNetCompact, © Xintao Wang et al.,
     [BSD-3-Clause](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE)), ejecutado solo en
     la generación (`tools/srvgg.py` + `onnxruntime`, MIT). Los pesos se cargan con un deserializador
     restringido propio (`tools/pthload.py`, sin `pickle` arbitrario) y **no** se publican; la web
-    solo sirve las imágenes resultantes. El z5 publicado se obtiene reduciendo esa salida.
+    solo sirve las imágenes resultantes. z7 (4 px por unidad) es la salida a resolución completa;
+    z6 (2 px por unidad) y el z5 publicado se obtienen reduciéndola. El z7 es disperso: solo se
+    publican las teselas que aportan detalle frente a ampliar la z6; en el resto, la app amplía la
+    tesela madre.
   - Recodificación a WebP y omisión de las teselas que solo contienen océano:
-    se publican 17.172 teselas (24,8 MB), niveles 0–6 (z6: 12.146 teselas, 14,5 MB).
+    se publican 33.242 teselas (47,5 MB), niveles 0–7 (z6: 12.146 teselas, 14,5 MB;
+    z7: 16.070 teselas, 22,7 MB).
   - Se deriva una máscara tierra/agua (rejilla de 80 u) que alimenta la costa y el GPS.
 - Las teselas se sirven desde este mismo sitio (`./tiles/`); la app no hace peticiones a gtadb.org.
 
