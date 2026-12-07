@@ -15,6 +15,7 @@
 
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const LM_MIN_Z = 0.075; // zoom (≈ condado) desde el que se ven los lugares GTADB sin buscar ni filtrar
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   const STYLES = {
@@ -305,7 +306,7 @@
           if (this.anchored.has(lm.gid) || !this._lmVisible(lm)) continue;
           if (q.length >= 2 && !norm(lm.name + ' ' + lm.real + ' ' + lm.kw).includes(q)) continue;
           const st = this.lmStyle[lm.cat] || this.lmStyle.otr;
-          lms.push({ kind: 'lm', id: lm.i, x: lm.x, y: lm.y, color: st.color, glyph: lm.glyph || st.glyph, cat: lm.cat, name: lm.name.split(',')[0], done: this.visited.has(lm.gid) });
+          lms.push({ kind: 'lm', id: lm.i, x: lm.x, y: lm.y, color: st.color, glyph: lm.glyph || st.glyph, cat: lm.cat, name: lm.name.split(',')[0], done: this.visited.has(lm.gid), prio: lm.prio || 0 });
         }
       }
       this._mk = { pois, lms, total: pois.length + lms.length, done: pois.filter((m) => m.done).length + lms.filter((m) => m.done).length };
@@ -405,7 +406,9 @@
     _bindInput() {
       const cv = this.canvas;
       const ptrs = new Map();
-      let pinch = null, drag = null, lastTap = { t: 0, x: 0, y: 0 }, samples = [];
+      let pinch = null, drag = null, lastTap = { t: 0, x: 0, y: 0 }, samples = [], pressT = 0;
+      // Mantener pulsado (sin mover) = mover tu posición; sin menú contextual del navegador
+      cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
       const local = (e) => {
         const r = cv.getBoundingClientRect();
@@ -413,13 +416,19 @@
       };
 
       cv.addEventListener('pointerdown', (e) => {
-        cv.setPointerCapture(e.pointerId);
+        try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero ya liberado: se sigue sin captura */ }
         const p = local(e);
         ptrs.set(e.pointerId, p);
         this.vel.x = this.vel.y = 0;
+        clearTimeout(pressT);
         if (ptrs.size === 1) {
           drag = { sx: p.x, sy: p.y, cx: this.tgt.x, cy: this.tgt.y, moved: 0, t: performance.now() };
           samples = [{ x: p.x, y: p.y, t: performance.now() }];
+          pressT = setTimeout(() => {
+            if (!drag || drag.moved >= 8 || ptrs.size !== 1) return;
+            drag.long = true;
+            if (this.cb.onLongPress) this.cb.onLongPress(this.screenToWorld(p.x, p.y));
+          }, 600);
         } else if (ptrs.size === 2) {
           const [a, b] = [...ptrs.values()];
           const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -473,15 +482,16 @@
           }
           return;
         }
+        clearTimeout(pressT);
         if (!drag) return;
+        if (drag.long) { drag = null; return; } // ya se usó como «mantener pulsado»
         const isTap = drag.moved < 8 && e.type === 'pointerup';
         if (isTap) {
           const now = performance.now();
           const dbl = now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30;
           lastTap = { t: dbl ? 0 : now, x: p.x, y: p.y };
           if (dbl) {
-            const w = this.screenToWorld(p.x, p.y);
-            if (this.cb.onDoubleTap) this.cb.onDoubleTap(w);
+            this.zoomBy(2, p.x, p.y); // doble toque = acercar, como en cualquier mapa
           } else {
             this._tap(p.x, p.y);
           }
@@ -537,22 +547,12 @@
         const d = Math.hypot(sx - h.x, sy - h.y);
         if (d <= h.r && d < bd) { bd = d; best = h; }
       }
-      if (best && best.sel.kind === 'cluster') { this.openCluster(best.sel); return; }
-      if (best) { if (this.cb.onSelect) this.cb.onSelect(best.sel); return; }
-      if (this.cb.onSelect) this.cb.onSelect(null);
-    }
-
-    /** Toque en un clúster: acercar hasta separarlo o, al zoom máximo, listar su contenido. */
-    openCluster(c) {
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const it of c.items) { x0 = Math.min(x0, it.x); x1 = Math.max(x1, it.x); y0 = Math.min(y0, it.y); y1 = Math.max(y1, it.y); }
-      const span = Math.max(x1 - x0, y1 - y0);
-      if (this.tgt.z >= 0.8 || span < 4) {
-        if (this.cb.onCluster) this.cb.onCluster(c.items.map((it) => ({ kind: it.kind, id: it.id })));
+      if (best && best.sel.kind === 'stack') {
+        if (this.cb.onCluster) this.cb.onCluster(best.sel.items.map((it) => ({ kind: it.kind, id: it.id })));
         return;
       }
-      const fit = Math.min(this.w / Math.max(1, x1 - x0), this.h / Math.max(1, y1 - y0)) * 0.55;
-      this.flyTo((x0 + x1) / 2, (y0 + y1) / 2, clamp(Math.max(this.tgt.z * 2, fit), this.zMin, 0.9));
+      if (best) { if (this.cb.onSelect) this.cb.onSelect(best.sel); return; }
+      if (this.cb.onSelect) this.cb.onSelect(null);
     }
 
     _resize() {
@@ -815,7 +815,7 @@
           if (this.filters.county !== 'Todos' && this.filters.county !== c.id) continue;
           const s = this.worldToScreen(c.x, c.y);
           txt(c.text, s.x, s.y, 'italic 900 ' + (z < 0.045 ? 13 : 17) + 'px "Barlow Condensed", "Arial Narrow", sans-serif', c.color);
-          if (z >= 0.05) txt(c.sub, s.x, s.y + 14, '700 8.5px "JetBrains Mono", monospace', S.sub);
+          if (z >= 0.05) txt(c.sub, s.x, s.y + 15, '700 10.5px "Plus Jakarta Sans", system-ui, sans-serif', S.sub);
         }
       }
       if (z >= 0.06) {
@@ -838,7 +838,7 @@
         const r = km * 1000 * z;
         if (r < 8 || r > 4000) continue;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
-        ctx.fillStyle = 'rgba(167,243,208,0.7)'; ctx.font = '700 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(167,243,208,0.8)'; ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillText(km + ' km', p.x + r + 4, p.y);
       }
       const a = (now / 1000) * 1.4;
@@ -907,7 +907,7 @@
       ctx.beginPath(); ctx.arc(s.x, s.y + 1.6, r + 2.2, 0, TAU); ctx.fillStyle = 'rgba(15,23,42,0.28)'; ctx.fill();
       ctx.beginPath(); ctx.arc(s.x, s.y, r + 2.2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
       ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fillStyle = m.color; ctx.fill();
-      this._glyph(ctx, m.glyph, s.x, s.y, r * 1.3, '#ffffff');
+      if (r >= 8) this._glyph(ctx, m.glyph, s.x, s.y, r * 1.3, '#ffffff');
       if (m.done) this._badgeDone(ctx, s.x + r * 0.8, s.y - r * 0.8);
     }
     /** Pin tipo gota para los secretos de Vice Hub (más visibles que la capa GTADB). */
@@ -930,105 +930,100 @@
       if (isSel) { ctx.beginPath(); ctx.arc(s.x, cy, r + 5 + pulse * 4, 0, TAU); ctx.strokeStyle = m.color; ctx.lineWidth = 2; ctx.stroke(); }
       return { x: s.x, y: cy, r: r + 10 };
     }
-    /** Clúster: disco blanco con el número y anillo segmentado por categorías. */
-    _cluster(ctx, c, s) {
-      const n = c.items.length;
-      const R = 14 + Math.min(11, Math.log2(n) * 2.3);
-      const counts = new Map();
-      for (const it of c.items) counts.set(it.color, (counts.get(it.color) || 0) + 1);
-      const segs = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-      ctx.beginPath(); ctx.arc(s.x, s.y + 2, R + 1, 0, TAU); ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(s.x, s.y, R + 1, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
-      const gap = segs.length > 1 ? 0.07 : 0;
-      let a = -Math.PI / 2;
-      ctx.lineWidth = 5; ctx.lineCap = 'butt';
-      for (const [col, k] of segs) {
-        const sw = (k / n) * TAU;
-        ctx.beginPath(); ctx.arc(s.x, s.y, R - 2.5, a + gap / 2, a + Math.max(gap / 2 + 0.02, sw - gap / 2));
-        ctx.strokeStyle = col; ctx.stroke();
-        a += sw;
-      }
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '800 ' + (n > 99 ? 11 : 12.5) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(n > 999 ? '999+' : String(n), s.x, s.y + 0.5);
-      return R + 6;
+    /** Varios lugares en el mismo edificio: un segundo disco asoma detrás del marcador. */
+    _stackHint(ctx, s, r) {
+      ctx.beginPath(); ctx.arc(s.x + 4, s.y - 4, r + 2.2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(15,23,42,0.3)'; ctx.stroke();
     }
 
     _drawMarkers(ctx, now, S) {
       const { pois, lms } = this.markers();
-      const z = this.cam.z, W = this.w, H = this.h;
+      const z = this.cam.z, W = this.w, H = this.h, f = this.filters;
       const pulse = (Math.sin(now * 0.005) + 1) / 2;
       const sel = this.selected;
       const isSel = (m) => sel && sel.kind === m.kind && sel.id === m.id;
       const light = S.ui === 'light';
 
-      // Agrupación en rejilla anclada al mundo; el tamaño de celda se cuantiza por
-      // medias octavas de zoom para que los grupos no "tiemblen" al moverse.
-      const zq = Math.pow(2, Math.round(Math.log2(z) * 2) / 2);
-      const cell = 64 / zq;
-      const doCluster = z < 0.85; // a nivel de calle se muestran todos los marcadores
-      const m0 = this.screenToWorld(-cell * z - 40, -cell * z - 40), m1 = this.screenToWorld(W + cell * z + 40, H + cell * z + 40);
-      const singles = [], clusters = [];
+      // Capa GTADB con divulgación progresiva (como un mapa de calles): con el mapa alejado solo
+      // se ven los puntos de Vice Hub; al acercarse aparecen los lugares sin solaparse, primero los
+      // más importantes, y el resto surge al seguir acercando. Si el usuario busca o elige un tipo
+      // de lugar, se muestran a cualquier zoom. Sin clústeres numerados: menos ruido visual.
+      const explicit = norm(f.query.trim()).length >= 2 || (f.lmCat && f.lmCat !== 'all');
+      const showLm = explicit || z >= LM_MIN_Z;
+      const r = z < 0.2 ? 6.5 : z < 0.45 ? 9 : 11; // radio del marcador
+      const D = 2 * (r + 2.2) + (z >= 0.85 ? 3 : z >= 0.45 ? 10 : z >= 0.2 ? 20 : 30); // separación mínima
+      const margin = D + 30;
+      const m0 = this.screenToWorld(-margin, -margin), m1 = this.screenToWorld(W + margin, H + margin);
+
+      // Rejilla de pantalla: solo acelera la búsqueda de vecinos (la decisión usa distancias exactas,
+      // así que no depende del encuadre y los puntos no parpadean al arrastrar el mapa).
+      const CELL = 64, grid = new Map();
+      const cellKey = (cx, cy) => (cx + 64) * 2048 + (cy + 64);
+      const occupy = (o) => {
+        const k = cellKey(Math.floor(o.x / CELL), Math.floor(o.y / CELL));
+        const c = grid.get(k);
+        if (c) c.push(o); else grid.set(k, [o]);
+      };
+      const nearestConflict = (x, y, rr) => {
+        const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+        let best = null, bd = Infinity;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const c = grid.get(cellKey(cx + i, cy + j));
+          if (!c) continue;
+          for (const o of c) {
+            const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy, lim = o.r + rr;
+            if (d2 < lim * lim && d2 < bd) { bd = d2; best = o; }
+          }
+        }
+        return best;
+      };
+
+      // 1) Los pines de Vice Hub reservan su hueco primero: nunca se ocultan.
+      for (const m of pois) {
+        const s = this.worldToScreen(m.x, m.y);
+        occupy({ x: s.x, y: s.y - 22, r: 19 });
+        occupy({ x: s.x, y: s.y - 4, r: 8 });
+      }
+      // 2) Lugares GTADB por prioridad; si chocan con uno ya colocado se ocultan, salvo que estén
+      //    en el mismo edificio (< 15 unidades): entonces se apilan y un toque los lista.
+      const placed = [];
       let selItem = null;
-      if (doCluster) {
-        const groups = new Map();
+      if (showLm) {
+        const cand = [];
         for (const m of lms) {
           if (m.x < m0.x || m.x > m1.x || m.y > m0.y || m.y < m1.y) continue;
           if (isSel(m)) { selItem = m; continue; }
-          const key = Math.floor(m.x / cell) * 100003 + Math.floor(m.y / cell);
-          const g = groups.get(key);
-          if (g) g.push(m); else groups.set(key, [m]);
+          cand.push(m);
         }
-        // Fusión voraz de grupos cercanos en pantalla (evita clústeres solapados)
-        const cand = [];
-        for (const g of groups.values()) {
-          let sx = 0, sy = 0;
-          for (const m of g) { sx += m.x; sy += m.y; }
-          cand.push({ x: sx / g.length, y: sy / g.length, items: g });
+        cand.sort((a, b) => b.prio - a.prio || a.id - b.id);
+        if (selItem) {
+          const s = this.worldToScreen(selItem.x, selItem.y);
+          occupy({ x: s.x, y: s.y, r: D / 2 + 3, m: selItem, stack: null });
         }
-        cand.sort((a, b) => b.items.length - a.items.length);
-        const thr = 58 / zq, merged = [];
-        for (const c of cand) {
-          let host = null;
-          for (const o of merged) {
-            const dx = o.x - c.x, dy = o.y - c.y;
-            if (dx * dx + dy * dy < thr * thr) { host = o; break; }
+        for (const m of cand) {
+          const s = this.worldToScreen(m.x, m.y);
+          const hit = nearestConflict(s.x, s.y, D / 2);
+          if (hit) {
+            if (hit.stack && Math.hypot(hit.m.x - m.x, hit.m.y - m.y) < 15) hit.stack.push(m);
+            continue;
           }
-          if (!host) { merged.push(c); continue; }
-          const n1 = host.items.length, n2 = c.items.length;
-          host.x = (host.x * n1 + c.x * n2) / (n1 + n2);
-          host.y = (host.y * n1 + c.y * n2) / (n1 + n2);
-          host.items = host.items.concat(c.items);
-        }
-        for (const c of merged) {
-          if (c.items.length === 1) singles.push(c.items[0]);
-          else clusters.push({ kind: 'cluster', x: c.x, y: c.y, items: c.items });
-        }
-      } else {
-        for (const m of lms) {
-          if (m.x < m0.x || m.x > m1.x || m.y > m0.y || m.y < m1.y) continue;
-          if (isSel(m)) selItem = m; else singles.push(m);
+          const o = { x: s.x, y: s.y, r: D / 2, m, s, stack: [] };
+          occupy(o);
+          placed.push(o);
         }
       }
 
-      // Radio de los marcadores sueltos según el zoom
-      const r = z < 0.08 ? 8.5 : z < 0.3 ? 10 : 11.5;
       // Huecos ocupados por marcadores: los nombres no se dibujan encima de ellos
       const blocks = [];
       const block = (x, y, rad) => { const b = { x: x - rad, y: y - rad, w: rad * 2, h: rad * 2 }; blocks.push(b); return b; };
-      for (const c of clusters) {
-        const s = this.worldToScreen(c.x, c.y);
-        const R = this._cluster(ctx, c, s);
-        block(s.x, s.y, R - 4);
-        this.hitPins.push({ x: s.x, y: s.y, r: R + 4, sel: c });
-      }
-      const placed = [];
-      for (const m of singles) {
-        const s = this.worldToScreen(m.x, m.y);
-        this._dot(ctx, m, s, r, false, pulse);
-        placed.push([m, s, block(s.x, s.y, r + 2)]);
-        this.hitPins.push({ x: s.x, y: s.y, r: r + 10, sel: { kind: 'lm', id: m.id } });
+      const drawn = [];
+      for (const o of placed) {
+        const s = o.s;
+        if (s.x < -r - 8 || s.x > W + r + 8 || s.y < -r - 8 || s.y > H + r + 8) continue;
+        if (o.stack.length) this._stackHint(ctx, s, r);
+        this._dot(ctx, o.m, s, r, false, pulse);
+        drawn.push([o.m, s, block(s.x, s.y, r + 2)]);
+        this.hitPins.push({ x: s.x, y: s.y, r: r + 10, sel: o.stack.length ? { kind: 'stack', items: [o.m].concat(o.stack) } : { kind: 'lm', id: o.m.id } });
       }
       const poiList = pois.filter((m) => !isSel(m));
       const selPoi = pois.find(isSel);
@@ -1037,19 +1032,19 @@
         block(s.x, s.y - 22, 16);
       }
       if (selItem) { const s = this.worldToScreen(selItem.x, selItem.y); block(s.x, s.y, r + 5); }
-      blocks.push({ x: W - 130, y: H - 110, w: 130, h: 110 }); // brújula y escala
+      blocks.push({ x: W - 130, y: H - 130, w: 130, h: 130 }); // brújula, escala y créditos
       // Nombres junto a los marcadores: a la derecha o, si no cabe, a la izquierda;
       // se omiten si tapan otro marcador u otro nombre.
       if (this.labels && z >= 0.4) {
         const hits = (b, own) => blocks.some((o) => o !== own && b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
-        ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-        for (const [m, s, own] of placed) {
+        for (const [m, s, own] of drawn) {
           if (s.x < -60 || s.x > W + 60 || s.y < 0 || s.y > H) continue;
           const tw = ctx.measureText(m.name).width;
           let box = null;
           for (const bx of [s.x + r + 5, s.x - r - 5 - tw]) {
-            const b = { x: bx - 2, y: s.y - 7, w: tw + 4, h: 14 };
+            const b = { x: bx - 2, y: s.y - 8, w: tw + 4, h: 16 };
             if (!hits(b, own)) { box = b; break; }
           }
           if (!box) continue;
@@ -1062,7 +1057,7 @@
           ctx.fillText(m.name, tx, s.y);
         }
       }
-      // Secretos curados (nunca se agrupan) y elemento seleccionado encima
+      // Secretos curados (nunca se ocultan) y elemento seleccionado encima
       for (const m of poiList) {
         const s = this.worldToScreen(m.x, m.y);
         if (s.x < -40 || s.y < -10 || s.x > W + 40 || s.y > H + 60) continue;
@@ -1071,7 +1066,7 @@
       }
       if (selItem) {
         const s = this.worldToScreen(selItem.x, selItem.y);
-        this._dot(ctx, selItem, s, r + 3, true, pulse);
+        this._dot(ctx, selItem, s, Math.max(r, 9) + 3, true, pulse);
         this.hitPins.push({ x: s.x, y: s.y, r: r + 12, sel: { kind: 'lm', id: selItem.id } });
       }
       if (selPoi) {
@@ -1097,14 +1092,14 @@
 
     _drawCompass(ctx) {
       const L = this.isLight;
-      const cx = this.w - 30, cy = this.h - 50;
+      const cx = this.w - 30, cy = this.h - 78; // por encima de la línea de créditos
       ctx.save();
       if (L) { ctx.beginPath(); ctx.arc(cx, cy, 16, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); }
       ctx.strokeStyle = L ? 'rgba(15,23,42,0.35)' : 'rgba(34,211,238,0.5)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(cx, cy, 14, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 3.5, cy); ctx.lineTo(cx - 3.5, cy); ctx.closePath(); ctx.fill();
       ctx.fillStyle = L ? '#94a3b8' : 'rgba(148,163,184,0.7)'; ctx.beginPath(); ctx.moveTo(cx, cy + 12); ctx.lineTo(cx + 3.5, cy); ctx.lineTo(cx - 3.5, cy); ctx.closePath(); ctx.fill();
-      ctx.font = '700 8px "JetBrains Mono", monospace'; ctx.fillStyle = L ? '#0f172a' : '#22d3ee'; ctx.textAlign = 'center';
+      ctx.font = '800 10px "Plus Jakarta Sans", system-ui, sans-serif'; ctx.fillStyle = L ? '#0f172a' : '#22d3ee'; ctx.textAlign = 'center';
       ctx.fillText('N', cx, cy - 20);
       // Barra de escala
       const km = this.cam.z * 1000; // píxeles por kilómetro
@@ -1114,11 +1109,12 @@
       const px = unit * km;
       const label = '≈ ' + (unit < 1 ? Math.round(unit * 1000) + ' m' : unit + ' km');
       ctx.lineJoin = 'round';
-      if (L) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(this.w - 14 - px, this.h - 22, px + 4, 6); }
-      ctx.fillStyle = L ? '#0f172a' : 'rgba(226,232,240,0.85)'; ctx.fillRect(this.w - 12 - px, this.h - 20, px, 2);
+      ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+      if (L) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(this.w - 14 - px, this.h - 42, px + 4, 6); }
+      ctx.fillStyle = L ? '#0f172a' : 'rgba(226,232,240,0.85)'; ctx.fillRect(this.w - 12 - px, this.h - 40, px, 2);
       ctx.textAlign = 'right';
-      if (L) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.strokeText(label, this.w - 12, this.h - 26); }
-      ctx.fillText(label, this.w - 12, this.h - 26);
+      if (L) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.strokeText(label, this.w - 12, this.h - 46); }
+      ctx.fillText(label, this.w - 12, this.h - 46);
       ctx.restore();
     }
 

@@ -3,9 +3,10 @@
 > **Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.**
 
 PWA mobile-first (pensada para iPhone/Safari) con mapa ilustrado interactivo de Leonida
-(teselas comunitarias nítidas hasta el zoom máximo, buscador, filtros, clústeres y progreso), **guía de
-cada lugar** (qué es, qué puedes hacer, qué puedes encontrar, personajes, servicios cercanos y
-fuentes), easter eggs con pasos, checklist 100 % persistente y guía de garajes, 100 % y equipo.
+(teselas comunitarias nítidas hasta el zoom máximo, buscador y filtros), **guía de cada lugar**
+(qué es, qué puedes hacer, qué puedes encontrar, personajes, servicios cercanos y fuentes), easter
+eggs con pasos, secretos tapados con spoiler, progreso 100 % persistente y guía de dinero, vehículos,
+garajes, 100 %, equipo y trucos. También como app nativa de Android (Capacitor).
 
 **Web:** https://guacen.github.io/vice-hub-leonida/  ·  En Safari: *Compartir → Añadir a pantalla de inicio*.
 
@@ -20,8 +21,8 @@ data/leonida-geo.js     GENERADO: 1.942 lugares GTADB (CC BY 4.0, con etiquetas 
 data/leonida-guide.js   Guía por tipo de lugar, región, personaje y lugar concreto, con fuentes enlazadas
 data/leonida-data.js    Condados, puntos curados (easter eggs, refugios, garajes, armas, actividades) y guía de consulta
                         (dinero, vehículos, garajes, 100 %, equipo, trucos y consejos)
-js/map-engine.js        Motor Canvas HiDPI: teselas con caché LRU, clústeres, inercia, pinch, estilos, A* GPS
-js/app.js               Mapa (buscador, filtros, fichas con guía), reloj, radar, checklist, guía de consulta, SW
+js/map-engine.js        Motor Canvas HiDPI: teselas con caché LRU, marcadores por prioridad sin solaparse, gestos, estilos, A* GPS
+js/app.js               Mapa (buscador, filtros, fichas con guía), Secretos, Progreso, Guía, botón Atrás, SW
 sw.js                   Service Worker cache-first (offline; teselas 0–2 precacheadas, el resto al verse)
 manifest.webmanifest    PWA "Vice Hub", tema #090514, standalone
 tools/build_tiles.py    Script reproducible que genera tiles/leonida y data/leonida-tiles.js
@@ -36,11 +37,18 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 ### Mapa
 
 - **Estilos:** *Ilustrado* (por defecto, teselas), *Táctico*, *Noche* y *Radar* (vectoriales).
-- **Marcadores:** puntos curados de Vice Hub (pines tipo gota, nunca se agrupan) y capa GTADB
-  con iconos por categoría; por debajo del nivel de calle se agrupan en clústeres con anillo de
-  colores por categoría (tocar = acercar o listar).
-- **Progreso:** «N de M descubrimientos» suma secretos descubiertos y lugares marcados como visitados
-  (se guardan en `localStorage` y se exportan/importan en JSON).
+- **Marcadores por capas (sin saturar):** con el mapa alejado solo se ven los 31 puntos de Vice Hub
+  (pines tipo gota). Al acercar aparecen los lugares de GTADB, primero los más útiles (con función
+  conocida, guía propia, secretos o personajes) y sin solaparse nunca: no hay clústeres con números;
+  si varios lugares comparten edificio, el punto lleva una sombra y al tocarlo se elige de una lista.
+  Al buscar o filtrar un tipo de lugar, sus puntos aparecen a cualquier zoom.
+- **Gestos:** arrastrar y pellizcar como en cualquier mapa; **doble toque = acercar**; **mantener
+  pulsado = mover tu posición** (punto azul, origen del GPS). En Android, **Atrás** cierra lo último que
+  se abrió (resultados, ventana, ficha) o vuelve al mapa antes de salir de la app.
+- **Progreso:** la pestaña *Progreso* cuenta los 31 objetivos curados (anillo, rango con «te faltan N» y
+  barras por categoría); los lugares de GTADB se pueden marcar como visitados. Todo se guarda en
+  `localStorage` y se puede guardar/restaurar como copia de seguridad (en la app nativa, con el selector
+  de archivos del sistema).
 - **Zoom sin pixelar:** los niveles z6 (2 px por unidad de juego) y z7 (4 px por unidad) se generan con
   superresolución. El z7 es *disperso*: solo se publican las teselas en las que la superresolución añade
   detalle real (16.070 teselas, 22,7 MB); donde falta, el motor amplía la tesela madre (`sparseFrom` en `data/leonida-tiles.js`).
@@ -52,7 +60,7 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 - **¿Hay algo oculto aquí?:** todas las fichas responden si el lugar esconde un misterio, un objeto,
   un código o un arma, y si hay secretos a menos de 700 m. Solo se ve el tipo (🔮 Misterio, 🎁 Objeto
   oculto, 🔢 Código…); el detalle queda tras un spoiler que abre el usuario (o siempre abierto con
-  «Spoilers abiertos» en Filtros). La pestaña *Guía → Secretos* los reúne todos por lugar.
+  «Spoilers abiertos» en Filtros). La pestaña *Secretos → Por lugar* los reúne todos por lugar.
 - **Actualizaciones:** la app funciona sin conexión desde caché; cuando hay versión nueva se recarga
   sola si se acaba de abrir, o muestra una barra «Actualizar».
 
@@ -61,12 +69,27 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 Pestañas *Dinero* (ruta por capítulos, operaciones ilegales, peristas, joyerías, bancos y cámaras,
 venta de coches), *Vehículos* (herramientas de robo, coches raros con su ubicación, motos, aviones,
 base militar, tanques, barcos y colección Standout), *Garajes*, *100 %*, *Equipo*, *Trucos* (cómo se
-activan y desbloquean, mejoras permanentes, trofeos, recuentos) y *🔒 Secretos*. Cada tarjeta indica
+activan y desbloquean, mejoras permanentes, trofeos y recuentos). Cada tarjeta indica
 si las guías coinciden (✓), discrepan (≈), si solo lo cuenta una fuente (?) o si es una estimación
 comunitaria, y enlaza sus fuentes. Las combinaciones de botones de los trucos no se publican: muchas de
 las que circulan se inventaron antes del lanzamiento; el juego las muestra en Progreso → Trucos.
 El buscador del mapa también encuentra estas tarjetas («Infernus», «banco», «tanque»…) y abre la
 pestaña en la tarjeta; los secretos no se indexan para no destripar nada.
+
+### Diseño de la interfaz
+
+Pensada para no abrumar a quien la abre por primera vez:
+
+- **Lo importante primero:** cada ficha empieza por qué es, dónde está y dos botones (*Cómo llegar* y
+  *Marcar como hecho*); el resto va plegado con su recuento («Qué puedes hacer · 3»).
+- **Legible en el móvil:** texto base de 16 px (en la interfaz, nada por debajo de 13 px salvo los créditos del mapa),
+  contraste AA sobre el fondo oscuro, sin texto monoespaciado ni mayúsculas largas.
+- **Fácil de tocar:** botones, chips y filas de al menos 44 px; en los interruptores se puede tocar todo
+  el renglón; el control de hora tiene una zona táctil de 44 px.
+- **Calma:** sin parpadeos ni animaciones que compitan por la atención; la pista inicial del mapa se
+  muestra una sola vez y desaparece sola.
+- **App nativa (Android):** la barra de navegación del sistema se oculta (deslizar desde el borde
+  inferior la muestra un momento) y la barra de estado se mantiene.
 
 ## Desarrollo local
 

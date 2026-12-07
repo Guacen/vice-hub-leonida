@@ -5,7 +5,7 @@
  * detalle se guardan al verse, en una caché propia con límite de tamaño.
  */
 'use strict';
-const VERSION = 'vicehub-v2.4.0';
+const VERSION = 'vicehub-v2.5.0';
 const CORE = `${VERSION}-core`;
 const RUNTIME = `${VERSION}-runtime`;
 const TILE_CACHE = 'vicehub-tiles-yanis18-v2'; // independiente de la versión de la app (v2: agua corregida + z6)
@@ -30,7 +30,7 @@ const PRECACHE = [
   './icons/icon-maskable-512.png'
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,800;1,900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,800;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
 // Índice de teselas (mismo archivo que usa la app; asigna window.LEONIDA_TILES)
 self.window = self;
