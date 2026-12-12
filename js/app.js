@@ -26,8 +26,17 @@
   const POI = new Map(D.pois.map((p) => [p.id, p]));
   const COUNTY = new Map(D.counties.map((c) => [c.id, c]));
   const CAT = new Map(D.categories.map((c) => [c.id, c]));
-  const CAT_ONE = { Misterios: 'Misterio', Refugios: 'Refugio', Garajes: 'Garaje', Armas: 'Arma', Actividades: 'Actividad' };
+  const CAT_ONE = { Misterios: 'Misterio', Refugios: 'Refugio', Garajes: 'Garaje', Armas: 'Arma', Actividades: 'Actividad', Vehículos: 'Vehículo' };
   const catOne = (id) => CAT_ONE[id] || id;
+  // Textos de la ficha según el tipo de punto: un coche se «consigue»; un lugar se «visita»
+  const SHEET_TXT = {
+    base: { todo: 'Qué puedes hacer', find: 'Qué puedes encontrar', off: 'Marcar como hecho', on: '✓ Hecho', toast: '✓ Hecho · tu progreso sube' },
+    car: { todo: 'Cómo conseguirlo', find: 'Ten en cuenta', off: 'Marcar como conseguido', on: '✓ Conseguido', toast: '✓ Conseguido · tu progreso sube' },
+    place: { todo: 'Cómo funciona', find: 'Ten en cuenta', off: 'Marcar como visitado', on: '✓ Visitado', toast: '✓ Visitado · tu progreso sube' }
+  };
+  const sheetTxt = (p) => SHEET_TXT[p.category !== 'Vehículos' ? 'base' : p.place ? 'place' : 'car'];
+  /** Subtítulo corto de un punto: «Vehículo · Lista de Randy · Vice-Dale». */
+  const poiMeta = (p) => `${catOne(p.category)}${p.tag ? ' · ' + p.tag : ''} · ${countyName(p.county)}`;
   const countyName = (id) => (COUNTY.get(id) || { name: '—' }).name;
   const GLY = window.LeonidaMap.GLYPHS;
   const icon = (glyph, color) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${color || '#fff'}" fill-rule="evenodd" d="${GLY[glyph] || GLY.pin}"/></svg>`;
@@ -35,7 +44,7 @@
   const fmtN = (n) => n.toLocaleString('es-ES');
   const fmtKm = (km) => km.toFixed(1).replace('.', ',');
   const fmtDist = (u) => (u < 950 ? `${Math.round(u / 10) * 10} m` : `${(u / 1000).toFixed(1).replace('.', ',')} km`);
-  const STATUS = { ok: ['ok', '✓ Coinciden varias fuentes'], var: ['warn', '≈ Las fuentes discrepan en algún detalle'], pos: ['warn', '≈ Ubicación aproximada'] };
+  const STATUS = { ok: ['ok', '✓ Coinciden varias fuentes'], var: ['warn', '≈ Las fuentes discrepan en algún detalle'], pos: ['warn', '≈ Ubicación aproximada'], one: ['warn', '? Solo lo recoge una guía: estimación comunitaria'] };
 
   /* ============================ Persistencia ============================ */
   const KEY = 'vicehub_v2';
@@ -222,12 +231,12 @@
     return LM_BY_GID.get(g) || null;
   }
   /** «Servicios cerca» y «En la zona» (región) para un lugar, plegados. */
-  function contextBlocks(lm) {
+  function contextBlocks(lm, skip) {
     if (!GU || !lm) return '';
     const rg = GU.regions[lm.region], near = nearby(lm);
     const nearHtml = near.length ? fold('Servicios cerca', `<ul class="near">${near.map(([d, o, t]) =>
       `<li><button data-action="goto" ${gotoAttrs(o)}><span><span class="nm">${esc(GU.types[t].label)}</span><span class="meta">${esc(o.name.split(',')[0])} · a ${fmtDist(d)}</span></span></button></li>`).join('')}</ul>`, near.length) : '';
-    const zs = SECRETS.filter((x) => x.zone && x.zone === lm.region);
+    const zs = SECRETS.filter((x) => x.zone && x.zone === lm.region && !(skip || []).includes(x.id));
     const zsHtml = zs.length ? `<div class="sp-sec"><h4>🔒 Secretos de la zona sin lugar exacto</h4>${zs.map((x) => spoilerHtml(x)).join('')}</div>` : '';
     const zone = rg ? fold(`En la zona: ${rg.name}`, `<p>${esc(rg.what)}</p>${spSec('Qué hacer', rg.todo)}${spSec('Qué encontrar', rg.find)}${zsHtml}`, zs.length ? `🔒 ${zs.length}` : '') : '';
     return nearHtml + zone;
@@ -360,7 +369,7 @@
     const gpsBtn = `<button class="btn ${routed ? 'btn-ghost' : 'btn-grad'}" data-action="route" data-kind="${sel.kind}" data-id="${esc(sel.id)}">${routed ? '🧭 Ruta activa' : '🧭 Cómo llegar'}</button>`;
     const close = '<button class="icon-x" data-action="close-sheet" aria-label="Cerrar ficha">✕</button>';
     if (sel.kind === 'poi') {
-      const p = pl.ref, done = state.discovered.has(p.id), cat = CAT.get(p.category);
+      const p = pl.ref, done = state.discovered.has(p.id), cat = CAT.get(p.category), tx = sheetTxt(p);
       const verified = p.anchor.startsWith('L'), mystery = p.category === 'Misterios';
       const reel = p.reelId && D.reels.find((r) => r.id === p.reelId);
       const secretBox = mystery ? `<section class="hidden-box"><p class="hidden-title">🔒 El secreto</p><p class="hidden-line">Es un misterio: ábrelo solo si quieres el spoiler.</p>
@@ -369,7 +378,7 @@
       card.innerHTML = `
         <div class="sheet-head">
           <div class="sheet-heading">
-            <p class="sheet-kicker"><span class="dot" data-c="${esc(cat.color)}"></span>${esc(catOne(p.category))} · ${esc(countyName(p.county))}${verified ? '' : ' <span class="badge warn">Ubicación aproximada</span>'}</p>
+            <p class="sheet-kicker"><span class="dot" data-c="${esc(cat.color)}"></span>${esc(poiMeta(p))}${verified ? '' : ' <span class="badge warn">Ubicación aproximada</span>'}</p>
             <h3 id="poi-sheet-title" class="sheet-title">${esc(p.title)}</h3>
             <p class="sheet-meta">${esc(p.district)}</p>
           </div>
@@ -377,16 +386,16 @@
         </div>
         <div class="sheet-actions">
           ${gpsBtn}
-          <button class="btn btn-ghost ${done ? 'is-on' : ''}" data-action="toggle-done" data-id="${esc(p.id)}">${done ? '✓ Hecho' : 'Marcar como hecho'}</button>
+          <button class="btn btn-ghost ${done ? 'is-on' : ''}" data-action="toggle-done" data-id="${esc(p.id)}">${done ? tx.on : tx.off}</button>
         </div>
         <div class="facts-row">
           <div class="fact"><span class="fact-k">Cuándo</span><span class="fact-v">${esc(p.when)}</span></div>
           <div class="fact"><span class="fact-k">Recompensa</span><span class="fact-v reward">${esc(p.reward)}</span></div>
         </div>
         <p class="sheet-desc">${esc(p.what)}</p>
-        ${secretBox || bulFold('Qué puedes hacer', p.todo) + bulFold('Qué puedes encontrar', p.find)}
-        ${hiddenBlock({ gid: verified ? p.anchor : null, x: p.x, y: p.y, skip: [p.id], mystery })}
-        ${contextBlocks(anchorLm(p))}
+        ${secretBox || bulFold(tx.todo, p.todo) + bulFold(tx.find, p.find)}
+        ${hiddenBlock({ gid: verified ? p.anchor : null, x: p.x, y: p.y, skip: [p.id].concat(p.secret || []), mystery })}
+        ${contextBlocks(anchorLm(p), p.secret ? [p.secret] : [])}
         ${sourcesFold(p.src, [STATUS[p.status] ? STATUS[p.status][1] : '', `Ubicación: ${p.anchorName}${verified ? ' (GTADB)' : ''}.`])}`;
     } else {
       const lm = pl.ref, cat = D.gtadbCats[lm.cat] || D.gtadbCats.otr;
@@ -531,7 +540,7 @@
 
   /* ------------------------------- Búsqueda ------------------------------- */
   const searchIndex = [];
-  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: `${catOne(p.category)} · ${countyName(p.county)}`, color: CAT.get(p.category).color, glyph: CAT.get(p.category).glyph, hay: norm(`${p.title} ${p.district} ${p.what} ${p.category}`), boost: 2 }));
+  D.pois.forEach((p) => searchIndex.push({ sel: { kind: 'poi', id: p.id }, name: p.title, meta: poiMeta(p), color: CAT.get(p.category).color, glyph: CAT.get(p.category).glyph, hay: norm(`${p.title} ${p.district} ${p.what} ${p.category} ${p.tag || ''} ${(p.aka || []).join(' ')}`), alias: (p.aka || []).map(norm), boost: 2 }));
   map.landmarks.forEach((lm) => {
     if (map.anchored.has(lm.gid)) return; // ya aparece como punto curado
     const st = D.gtadbCats[lm.cat] || D.gtadbCats.otr;
@@ -540,7 +549,7 @@
   });
   // Fichas de la guía (dinero, vehículos, trucos…): «Infernus» o «banco» llevan a su ficha.
   // Los secretos no se indexan: su título ya es un spoiler.
-  const CARD_LOOK = { dinero: ['cash', '#16a34a'], vehiculos: ['car', '#0284c7'], garajes: ['key', '#d97706'], cien: ['check', '#7c3aed'], equipo: ['target', '#dc2626'], consejos: ['star', '#db2777'] };
+  const CARD_LOOK = { dinero: ['cash', '#16a34a'], vehiculos: ['car', '#2563eb'], garajes: ['key', '#d97706'], cien: ['check', '#7c3aed'], equipo: ['target', '#dc2626'], consejos: ['star', '#db2777'] };
   D.catalogTabs.forEach(([cat, label]) => (D.catalog[cat] || []).forEach((it, i) => {
     const [glyph, color] = CARD_LOOK[cat] || ['star', '#475569'];
     searchIndex.push({ sel: { kind: 'card', id: `${cat}:${i}` }, name: it.name, meta: `Guía · ${label.replace(/^\S+\s+/, '')}${it.subtitle ? ' · ' + it.subtitle : ''}`, color, glyph,
@@ -559,7 +568,8 @@
     const terms = nq.split(/\s+/);
     const score = (it) => {
       if (!terms.every((t) => it.hay.includes(t))) return -1;
-      return (it.hay.startsWith(terms[0]) ? 3 : 0) + (it.boost || 0) + (norm(it.name).includes(nq) ? 2 : 0);
+      // un alias que empieza por lo buscado («Randy», «Ecto-1») cuenta como si fuera el nombre
+      return (it.hay.startsWith(terms[0]) || (it.alias && it.alias.some((a) => a.startsWith(nq))) ? 3 : 0) + (it.boost || 0) + (norm(it.name).includes(nq) ? 2 : 0);
     };
     const areas = areaIndex.filter((a) => a.hay.includes(nq)).slice(0, 3);
     const hits = searchIndex.map((it) => [score(it), it]).filter((s) => s[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 25).map((s) => s[1]);
@@ -686,10 +696,12 @@
     $('ring-count').textContent = `${done} de ${total}`;
     $('ring-stroke').style.strokeDashoffset = (201.06 - (pct / 100) * 201.06).toFixed(2);
     // Gradiente de meta: siempre se dice cuánto falta para el siguiente rango
-    let rank = 'Turista en Vice Beach', sub = done ? `Te faltan ${Math.max(0, 8 - done)} para ser Explorador nocturno.` : 'Marca lo que vayas encontrando para subir de rango.';
-    if (pct === 100) { rank = 'Leyenda de Leonida'; sub = '¡Lo tienes todo! 100 % de Leonida completado.'; }
-    else if (done >= 16) { rank = 'Rey de Vice City'; sub = `Te faltan ${total - done} para ser Leyenda de Leonida.`; }
-    else if (done >= 8) { rank = 'Explorador nocturno'; sub = `Te faltan ${16 - done} para ser Rey de Vice City.`; }
+    // Los rangos van por proporción (¼ y ½ del total) para que sigan teniendo sentido al crecer la guía
+    const tExp = Math.ceil(total / 4), tKing = Math.ceil(total / 2);
+    let rank = 'Turista en Vice Beach', sub = done ? `Te faltan ${Math.max(0, tExp - done)} para ser Explorador nocturno.` : 'Marca lo que vayas encontrando para subir de rango.';
+    if (done >= total) { rank = 'Leyenda de Leonida'; sub = '¡Lo tienes todo! 100 % de Leonida completado.'; }
+    else if (done >= tKing) { rank = 'Rey de Vice City'; sub = `Te faltan ${total - done} para ser Leyenda de Leonida.`; }
+    else if (done >= tExp) { rank = 'Explorador nocturno'; sub = `Te faltan ${tKing - done} para ser Rey de Vice City.`; }
     $('rank-title').textContent = rank;
     $('rank-sub').textContent = sub;
 
@@ -703,14 +715,14 @@
       const isDone = state.discovered.has(p.id);
       if (state.checkStatus === 'Pendientes' && isDone) return false;
       if (state.checkStatus === 'Completados' && !isDone) return false;
-      return !q || norm(`${p.title} ${countyName(p.county)} ${p.reward} ${p.category}`).includes(q);
+      return !q || norm(`${p.title} ${countyName(p.county)} ${p.reward} ${p.category} ${p.tag || ''} ${(p.aka || []).join(' ')}`).includes(q);
     });
     $('check-list').innerHTML = list.length ? list.map((p) => {
       const isDone = state.discovered.has(p.id);
       return `<li class="check-item ${isDone ? 'done' : ''}">
         <button class="check-toggle" data-action="toggle-done" data-id="${p.id}" role="checkbox" aria-checked="${isDone}">
           <span class="box" aria-hidden="true">${isDone ? '✓' : ''}</span>
-          <span><span class="check-title">${esc(p.title)}</span><span class="check-meta">${esc(catOne(p.category))} · ${esc(countyName(p.county))} · <span class="rw">${esc(p.reward)}</span></span></span>
+          <span><span class="check-title">${esc(p.title)}</span><span class="check-meta">${esc(poiMeta(p))} · <span class="rw">${esc(p.reward)}</span></span></span>
         </button>
         <button class="go-btn" data-action="goto" data-kind="poi" data-id="${p.id}" aria-label="Ver ${esc(p.title)} en el mapa">${PIN_SVG}</button>
       </li>`;
@@ -723,7 +735,7 @@
   function toggleDone(id) {
     if (!POI.has(id)) return;
     if (state.discovered.has(id)) { state.discovered.delete(id); toast('Marcado como pendiente'); }
-    else { state.discovered.add(id); toast('✓ Hecho · tu progreso sube'); }
+    else { state.discovered.add(id); toast(sheetTxt(POI.get(id)).toast); }
     save(); syncAll();
   }
   async function exportJson() {
@@ -772,12 +784,15 @@
       return `<button class="tile ${on ? 'is-on' : ''}" data-action="base-cat" data-cat="${k}" role="tab" aria-selected="${on}"><span class="tile-ico" aria-hidden="true">${esc(m ? m[1] : '•')}</span><span>${esc(m ? m[2] : label)}</span></button>`;
     }).join('');
     $('base-grid').innerHTML = (D.catalog[state.baseCat] || []).map((it, i) => {
-      // Botones al mapa: punto curado, lugares GTADB (uno o varios) o zona aproximada
+      // Botones al mapa: capa entera, puntos curados, lugares GTADB (uno o varios) o zona aproximada
+      const layer = it.showCat && CAT.has(it.showCat)
+        ? `<button class="btn btn-grad" data-action="show-cat" data-cat="${esc(it.showCat)}">${esc(CAT.get(it.showCat).icon)} Ver todos en el mapa</button>` : '';
+      const poiGo = (it.poiId ? [[it.poiId, 'Ver en el mapa']] : []).concat(it.pois || []).filter(([id]) => POI.has(id))
+        .map(([id, label]) => `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(id)}">🧭 ${esc(label)}</button>`).join('');
       const lmGo = [].concat(it.lm || []).map((g) => LM_BY_GID.get(g)).filter(Boolean).map((l) =>
         `<button class="btn btn-ghost" data-action="goto" ${gotoAttrs(l)}>🧭 ${esc(l.name.split(',')[0])}</button>`).join('');
-      const go = it.poiId && POI.has(it.poiId)
-        ? `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(it.poiId)}">🧭 Ver en el mapa</button>`
-        : lmGo || (it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver la zona (≈ ${esc(it.at.label)})</button>` : '');
+      const go = layer + poiGo + lmGo
+        || (it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver la zona (≈ ${esc(it.at.label)})</button>` : '');
       const facts = it.facts && it.facts.length ? `<dl class="facts">${it.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
       const st = it.status && SSTATUS[it.status];
       return `<article class="db-card" data-card="${esc(state.baseCat)}:${i}">
@@ -903,6 +918,15 @@
         break;
       }
       case 'cat': state.mapCat = t.dataset.cat; applyMapFilters(); break;
+      case 'show-cat': {
+        // Desde la Guía: solo esa capa en el mapa, con toda Leonida a la vista
+        const c = CAT.get(t.dataset.cat);
+        if (!c) break;
+        closeModals(); switchTab('mapa'); $('search-results').hidden = true; $('map-search').value = ''; runSearch('');
+        state.mapCounty = 'Todos'; state.mapCat = c.id; applyMapFilters();
+        requestAnimationFrame(() => map.fitAll());
+        toast(`${c.icon} Solo ${c.id.toLowerCase()} en el mapa · cámbialo en Filtros`); break;
+      }
       case 'zoom-in': map.zoomBy(1.6); break;
       case 'zoom-out': map.zoomBy(1 / 1.6); break;
       case 'reset-view': map.fitAll(); break;

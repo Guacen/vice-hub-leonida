@@ -46,6 +46,8 @@
     diamond: 'M7.2 4h9.6l4.2 5.2L12 20.5 3 9.2zM9 9.4l3 6.6 3-6.6z',
     key: 'M7 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11.4 10.6H21v2.8h-1.7V16h-2.6v-2.6h-5.3z',
     flag: 'M5.8 3H8v18H5.8zM9.2 4H19l-2.6 4 2.6 4H9.2z',
+    garage: 'M12 2.8L2.5 8.6V21h3.6v-9.2h11.8V21h3.6V8.6zM7.4 13.2h9.2v1.7H7.4zM7.4 16.2h9.2v1.7H7.4zM7.4 19.2h9.2V21H7.4z',
+    wrench: 'M12.48 14L7.4 19.08A1.75 1.75 0 0 1 4.92 16.6L10 11.52A5.6 5.6 0 0 1 17.38 3.93L13.94 7.37L16.63 10.06L20.07 6.62A5.6 5.6 0 0 1 12.48 14Z',
     car: 'M4 11.5l1.8-4.9a2 2 0 0 1 1.9-1.3h8.6a2 2 0 0 1 1.9 1.3l1.8 4.9a2 2 0 0 1 1.5 1.9V18h-2v1.5a1 1 0 0 1-1 1h-1.6a1 1 0 0 1-1-1V18H8.1v1.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V18h-2v-4.6A2 2 0 0 1 4 11.5zm2.4-.3h11.2l-1.2-3.6H7.6zM6.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
     target: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2.6a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8zM12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z',
     plane: 'M21 15.5v-2l-7.5-4.7V4a1.5 1.5 0 0 0-3 0v4.8L3 13.5v2l7.5-2.3v4.6l-2 1.5V21l3.5-1 3.5 1v-1.7l-2-1.5v-4.6z',
@@ -283,11 +285,11 @@
     setPlayer(x, y) { this.player = { x, y }; this.invalidate(); }
 
     visiblePois() {
-      const f = this.filters, q = f.query.trim().toLowerCase();
+      const f = this.filters, q = norm(f.query.trim());
       return this.data.pois.filter((p) => {
         if (f.county !== 'Todos' && p.county !== f.county) return false;
         if (f.category !== 'Todos' && p.category !== f.category) return false;
-        if (q && !(`${p.title} ${p.district} ${p.desc}`.toLowerCase().includes(q))) return false;
+        if (q && !norm(`${p.title} ${p.district} ${p.what} ${p.tag || ''} ${(p.aka || []).join(' ')}`).includes(q)) return false;
         return true;
       });
     }
@@ -548,6 +550,7 @@
         if (d <= h.r && d < bd) { bd = d; best = h; }
       }
       if (best && best.sel.kind === 'stack') {
+        if (best.sel.zoom && this._zoomToGroup(best.sel.items)) return; // grupo de pines: acercar
         if (this.cb.onCluster) this.cb.onCluster(best.sel.items.map((it) => ({ kind: it.kind, id: it.id })));
         return;
       }
@@ -911,24 +914,85 @@
       if (m.done) this._badgeDone(ctx, s.x + r * 0.8, s.y - r * 0.8);
     }
     /** Pin tipo gota para los secretos de Vice Hub (más visibles que la capa GTADB). */
+    /** Silueta de gota blanca del pin, con su sombra en el suelo. */
+    _drop(ctx, s, cy, r, shadow) {
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, 6 + shadow, 2.6, 0, 0, TAU);
+      ctx.fillStyle = 'rgba(15,23,42,0.35)'; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y - 1);
+      ctx.bezierCurveTo(s.x - 4, cy + r * 0.95, s.x - r - 2.2, cy + r * 0.55, s.x - r - 2.2, cy);
+      ctx.arc(s.x, cy, r + 2.2, Math.PI, 0);
+      ctx.bezierCurveTo(s.x + r + 2.2, cy + r * 0.55, s.x + 4, cy + r * 0.95, s.x, s.y - 1);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(15,23,42,0.25)'; ctx.stroke();
+    }
     _pin(ctx, m, s, isSel, pulse) {
       const r = isSel ? 16 : 13.5, cy = s.y - r - 9;
-      ctx.beginPath(); ctx.ellipse(s.x, s.y, 6 + (isSel ? pulse * 5 : 0), 2.6, 0, 0, TAU);
-      ctx.fillStyle = 'rgba(15,23,42,0.35)'; ctx.fill();
-      const drop = () => {
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y - 1);
-        ctx.bezierCurveTo(s.x - 4, cy + r * 0.95, s.x - r - 2.2, cy + r * 0.55, s.x - r - 2.2, cy);
-        ctx.arc(s.x, cy, r + 2.2, Math.PI, 0);
-        ctx.bezierCurveTo(s.x + r + 2.2, cy + r * 0.55, s.x + 4, cy + r * 0.95, s.x, s.y - 1);
-        ctx.closePath();
-      };
-      drop(); ctx.fillStyle = '#ffffff'; ctx.fill();
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(15,23,42,0.25)'; ctx.stroke();
+      this._drop(ctx, s, cy, r, isSel ? pulse * 5 : 0);
       ctx.beginPath(); ctx.arc(s.x, cy, r, 0, TAU); ctx.fillStyle = m.done ? '#10b981' : m.color; ctx.fill();
       this._glyph(ctx, m.done ? 'check' : m.glyph, s.x, cy, r * 1.25, '#ffffff');
       if (isSel) { ctx.beginPath(); ctx.arc(s.x, cy, r + 5 + pulse * 4, 0, TAU); ctx.strokeStyle = m.color; ctx.lineWidth = 2; ctx.stroke(); }
       return { x: s.x, y: cy, r: r + 10 };
+    }
+    /** Pin con número: varios puntos de Vice Hub que se solapan con el mapa alejado.
+     *  Color de su categoría si todos son de la misma; gris pizarra si se mezclan; verde si están hechos. */
+    _groupPin(ctx, g, s) {
+      const n = g.items.length, r = 15, cy = s.y - r - 9;
+      const one = g.items.every((m) => m.cat === g.items[0].cat);
+      const color = g.items.every((m) => m.done) ? '#10b981' : one ? g.items[0].color : '#334155';
+      // un segundo disco asoma detrás: «aquí hay varios»
+      ctx.beginPath(); ctx.arc(s.x + 6, cy - 5, r + 2.2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(15,23,42,0.25)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x + 6, cy - 5, r, 0, TAU); ctx.fillStyle = color; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
+      this._drop(ctx, s, cy, r, 0);
+      ctx.beginPath(); ctx.arc(s.x, cy, r, 0, TAU); ctx.fillStyle = color; ctx.fill();
+      ctx.font = `800 ${n > 99 ? 11 : 14}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(n), s.x, cy + 0.5);
+      return { x: s.x, y: cy, r: r + 10 };
+    }
+    /** Agrupa los puntos curados que se solapan en pantalla a este zoom. Solo depende del zoom
+     *  (no del encuadre), así que nada parpadea al arrastrar; se recalcula al cambiar de zoom. */
+    _poiGroups(pois, z, isSel) {
+      const key = this.selected ? this.selected.kind + ':' + this.selected.id : '';
+      const c = this._grp;
+      if (c && c.mk === this._mk && c.z === z && c.key === key) return c.groups;
+      const SEP = 30 / z; // 30 px entre cabezas de pin
+      const gs = pois.filter((m) => !isSel(m)).map((m) => ({ x: m.x, y: m.y, items: [m] }));
+      for (let merged = true; merged;) {
+        merged = false;
+        for (let i = 0; i < gs.length && !merged; i++) {
+          for (let j = i + 1; j < gs.length; j++) {
+            const a = gs[i], b = gs[j];
+            if (Math.hypot(a.x - b.x, a.y - b.y) >= SEP) continue;
+            const na = a.items.length, nb = b.items.length;
+            a.x = (a.x * na + b.x * nb) / (na + nb); a.y = (a.y * na + b.y * nb) / (na + nb);
+            a.items = a.items.concat(b.items);
+            gs.splice(j, 1); merged = true; break;
+          }
+        }
+      }
+      // El pin del grupo se clava en su punto más céntrico: siempre un lugar real, nunca el mar
+      for (const g of gs) {
+        let best = g.items[0], bd = Infinity;
+        for (const m of g.items) { const d = Math.hypot(m.x - g.x, m.y - g.y); if (d < bd) { bd = d; best = m; } }
+        g.x = best.x; g.y = best.y;
+      }
+      this._grp = { mk: this._mk, z, key, groups: gs };
+      return gs;
+    }
+    /** Acerca el mapa hasta separar un grupo de pines; false si ya no se puede acercar más. */
+    _zoomToGroup(items) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const it of items) { x0 = Math.min(x0, it.x); x1 = Math.max(x1, it.x); y0 = Math.min(y0, it.y); y1 = Math.max(y1, it.y); }
+      const z = this.cam.z;
+      const fit = Math.min(this.w * 0.6 / Math.max(x1 - x0, 1), this.h * 0.45 / Math.max(y1 - y0, 1));
+      const zt = Math.min(this.zMax, Math.max(z * 2, fit));
+      if (zt < z * 1.15) return false;
+      // Los pines se dibujan por encima de su punto: se centra un poco más arriba
+      this.flyTo((x0 + x1) / 2, (y0 + y1) / 2 + 20 / zt, zt);
+      return true;
     }
     /** Varios lugares en el mismo edificio: un segundo disco asoma detrás del marcador. */
     _stackHint(ctx, s, r) {
@@ -947,7 +1011,7 @@
       // Capa GTADB con divulgación progresiva (como un mapa de calles): con el mapa alejado solo
       // se ven los puntos de Vice Hub; al acercarse aparecen los lugares sin solaparse, primero los
       // más importantes, y el resto surge al seguir acercando. Si el usuario busca o elige un tipo
-      // de lugar, se muestran a cualquier zoom. Sin clústeres numerados: menos ruido visual.
+      // de lugar, se muestran a cualquier zoom. En esta capa no hay clústeres numerados: menos ruido visual.
       const explicit = norm(f.query.trim()).length >= 2 || (f.lmCat && f.lmCat !== 'all');
       const showLm = explicit || z >= LM_MIN_Z;
       const r = z < 0.2 ? 6.5 : z < 0.45 ? 9 : 11; // radio del marcador
@@ -978,8 +1042,12 @@
         return best;
       };
 
-      // 1) Los pines de Vice Hub reservan su hueco primero: nunca se ocultan.
-      for (const m of pois) {
+      // 1) Los pines de Vice Hub reservan su hueco primero: nunca se ocultan. Si se solapan
+      //    (mapa alejado), se agrupan en un pin con número y un toque acerca el mapa.
+      const groups = this._poiGroups(pois, z, isSel);
+      const selPoi = pois.find(isSel);
+      const pinSpots = groups.concat(selPoi ? [selPoi] : []);
+      for (const m of pinSpots) {
         const s = this.worldToScreen(m.x, m.y);
         occupy({ x: s.x, y: s.y - 22, r: 19 });
         occupy({ x: s.x, y: s.y - 4, r: 8 });
@@ -1025,9 +1093,7 @@
         drawn.push([o.m, s, block(s.x, s.y, r + 2)]);
         this.hitPins.push({ x: s.x, y: s.y, r: r + 10, sel: o.stack.length ? { kind: 'stack', items: [o.m].concat(o.stack) } : { kind: 'lm', id: o.m.id } });
       }
-      const poiList = pois.filter((m) => !isSel(m));
-      const selPoi = pois.find(isSel);
-      for (const m of pois) {
+      for (const m of pinSpots) {
         const s = this.worldToScreen(m.x, m.y);
         block(s.x, s.y - 22, 16);
       }
@@ -1057,12 +1123,18 @@
           ctx.fillText(m.name, tx, s.y);
         }
       }
-      // Secretos curados (nunca se ocultan) y elemento seleccionado encima
-      for (const m of poiList) {
-        const s = this.worldToScreen(m.x, m.y);
+      // Puntos curados (nunca se ocultan; los que se solapan, en un pin con número) y lo seleccionado encima
+      for (const g of groups) {
+        const s = this.worldToScreen(g.x, g.y);
         if (s.x < -40 || s.y < -10 || s.x > W + 40 || s.y > H + 60) continue;
-        const hit = this._pin(ctx, m, s, false, pulse);
-        this.hitPins.push({ ...hit, sel: { kind: 'poi', id: m.id } });
+        if (g.items.length === 1) {
+          const m = g.items[0];
+          const hit = this._pin(ctx, m, s, false, pulse);
+          this.hitPins.push({ ...hit, sel: { kind: 'poi', id: m.id } });
+        } else {
+          const hit = this._groupPin(ctx, g, s);
+          this.hitPins.push({ ...hit, sel: { kind: 'stack', zoom: true, items: g.items.map((m) => ({ kind: 'poi', id: m.id, x: m.x, y: m.y })) } });
+        }
       }
       if (selItem) {
         const s = this.worldToScreen(selItem.x, selItem.y);

@@ -82,7 +82,9 @@ Hold to Reset, PlayNews, PC Gamer, GTA Boom, Technobezz y GTA Wiki. En la revisi
 2026 (easter eggs, dinero, vehículos y trucos) se añadieron Shacknews, Push Square, BGR, VICE,
 Dread Central, NoobFeed, GamesFuze, XboxPlay, GameNGuide y TimeSaver, y fuentes en otros idiomas:
 VidaExtra (ES), Dexerto Francia y PlayNews (FR), Critical Hits y Omelete (PT), GIGA (DE),
-Cyber.Sports.ru y LandOfGames (RU) y Gamerch (JA). La investigación se hizo con un buscador web:
+Cyber.Sports.ru y LandOfGames (RU) y Gamerch (JA). Para la capa de vehículos (diciembre de 2026) se
+añadieron Magic Game World y Game8, junto a fichas de VGC, gta.guide, Game Rant, Dexerto, KeenGamer,
+FinalBoss, GamesRadar, TimeSaver y games.gg. La investigación se hizo con un buscador web:
 los enlaces no se pudieron abrir uno a uno desde el entorno de generación, así que algún enlace
 podría haber cambiado de dirección.
 
@@ -98,6 +100,10 @@ lo garantice.
 - Cuando las fuentes discrepan (precios de garajes, ubicación de algún easter egg, horarios) se
   indica en la ficha (`status: 'var'` / «Las fuentes discrepan»); las posiciones que no están
   en GTADB se marcan como aproximadas.
+- **Vehículos:** las ubicaciones de coches son propias: se colocan sobre un lugar de GTADB o, si la
+  fuente solo describe la zona, en una posición aproximada que la ficha avisa. No se han copiado
+  coordenadas ni conjuntos de datos de mapas de fans (por ejemplo, el mapa de apariciones de Dexerto
+  no se usa). Lo que solo recoge una guía se marca como estimación comunitaria (`status: 'one'`).
 - Los rumores previos al lanzamiento de versiones anteriores (cartel a Liberty City, garaje secreto,
   luces bajo Lake Leonida…) se han **eliminado** al no aparecer en ninguna fuente posterior.
 - Los datos pueden cambiar con parches del juego. Los iconos del mapa y las ilustraciones de las

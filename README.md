@@ -5,8 +5,9 @@
 PWA mobile-first (pensada para iPhone/Safari) con mapa ilustrado interactivo de Leonida
 (teselas comunitarias nítidas hasta el zoom máximo, buscador y filtros), **guía de cada lugar**
 (qué es, qué puedes hacer, qué puedes encontrar, personajes, servicios cercanos y fuentes), easter
-eggs con pasos, secretos tapados con spoiler, progreso 100 % persistente y guía de dinero, vehículos,
-garajes, 100 %, equipo y trucos. También como app nativa de Android (Capacitor).
+eggs con pasos, secretos tapados con spoiler, **dónde está cada coche** (capa 🚗 Vehículos), progreso
+100 % persistente y guía de dinero, vehículos, garajes, 100 %, equipo y trucos. También como app nativa
+de Android (Capacitor).
 
 **Web:** https://guacen.github.io/vice-hub-leonida/  ·  En Safari: *Compartir → Añadir a pantalla de inicio*.
 
@@ -19,7 +20,7 @@ tiles/leonida/{z}/{x}_{y}.webp  GENERADO: capa base ilustrada (Yanis V18 · GTAD
 data/leonida-tiles.js   GENERADO: índice de teselas (qué teselas existen, atribución y cambios)
 data/leonida-geo.js     GENERADO: 1.942 lugares GTADB (CC BY 4.0, con etiquetas de función) + costa/condados/GPS derivados
 data/leonida-guide.js   Guía por tipo de lugar, región, personaje y lugar concreto, con fuentes enlazadas
-data/leonida-data.js    Condados, puntos curados (easter eggs, refugios, garajes, armas, actividades) y guía de consulta
+data/leonida-data.js    Condados, puntos curados (easter eggs, refugios, garajes, armas, actividades, vehículos) y guía de consulta
                         (dinero, vehículos, garajes, 100 %, equipo, trucos y consejos)
 js/map-engine.js        Motor Canvas HiDPI: teselas con caché LRU, marcadores por prioridad sin solaparse, gestos, estilos, A* GPS
 js/app.js               Mapa (buscador, filtros, fichas con guía), Secretos, Progreso, Guía, botón Atrás, SW
@@ -37,16 +38,21 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 ### Mapa
 
 - **Estilos:** *Ilustrado* (por defecto, teselas), *Táctico*, *Noche* y *Radar* (vectoriales).
-- **Marcadores por capas (sin saturar):** con el mapa alejado solo se ven los 31 puntos de Vice Hub
-  (pines tipo gota). Al acercar aparecen los lugares de GTADB, primero los más útiles (con función
-  conocida, guía propia, secretos o personajes) y sin solaparse nunca: no hay clústeres con números;
-  si varios lugares comparten edificio, el punto lleva una sombra y al tocarlo se elige de una lista.
+- **Marcadores por capas (sin saturar):** con el mapa alejado solo se ven los 69 puntos de Vice Hub
+  (pines tipo gota). Si varios se solapan, se agrupan en un pin con número (del color de su capa, o gris
+  si se mezclan) y un toque acerca el mapa hasta separarlos. Al acercar aparecen los lugares de GTADB,
+  primero los más útiles (con función conocida, guía propia, secretos o personajes) y sin solaparse
+  nunca; si varios comparten edificio, el punto lleva una sombra y al tocarlo se elige de una lista.
   Al buscar o filtrar un tipo de lugar, sus puntos aparecen a cualquier zoom.
+- **Capa 🚗 Vehículos:** 38 puntos con dónde está cada coche: la lista de deseos de Randy (y su
+  concesionario), coches únicos, coches gratis y coches de película. Cada ficha dice cómo conseguirlo,
+  si la ubicación es exacta o aproximada y si las guías coinciden; se marcan como «conseguidos» y cuentan
+  en el progreso. Las posiciones son propias (lugares de GTADB o aproximadas), no copiadas de mapas de fans.
 - **Gestos:** arrastrar y pellizcar como en cualquier mapa; **doble toque = acercar**; **mantener
   pulsado = mover tu posición** (punto azul, origen del GPS). En Android, **Atrás** cierra lo último que
   se abrió (resultados, ventana, ficha) o vuelve al mapa antes de salir de la app.
-- **Progreso:** la pestaña *Progreso* cuenta los 31 objetivos curados (anillo, rango con «te faltan N» y
-  barras por categoría); los lugares de GTADB se pueden marcar como visitados. Todo se guarda en
+- **Progreso:** la pestaña *Progreso* cuenta los 69 objetivos curados (anillo, rango con «te faltan N» y
+  barras por categoría; los rangos van por proporción del total); los lugares de GTADB se pueden marcar como visitados. Todo se guarda en
   `localStorage` y se puede guardar/restaurar como copia de seguridad (en la app nativa, con el selector
   de archivos del sistema).
 - **Zoom sin pixelar:** los niveles z6 (2 px por unidad de juego) y z7 (4 px por unidad) se generan con
@@ -67,8 +73,9 @@ Todas las rutas son relativas (`./`), por lo que funciona en `usuario.github.io/
 ### Guía de consulta
 
 Pestañas *Dinero* (ruta por capítulos, operaciones ilegales, peristas, joyerías, bancos y cámaras,
-venta de coches), *Vehículos* (herramientas de robo, coches raros con su ubicación, motos, aviones,
-base militar, tanques, barcos y colección Standout), *Garajes*, *100 %*, *Equipo*, *Trucos* (cómo se
+venta de coches), *Vehículos* (dónde está cada coche con botones al mapa, lista de deseos de Randy,
+coches gratis, herramientas de robo, coches raros, motos, aviones, base militar, tanques, barcos y
+colección Standout), *Garajes*, *100 %*, *Equipo*, *Trucos* (cómo se
 activan y desbloquean, mejoras permanentes, trofeos y recuentos). Cada tarjeta indica
 si las guías coinciden (✓), discrepan (≈), si solo lo cuenta una fuente (?) o si es una estimación
 comunitaria, y enlaza sus fuentes. Las combinaciones de botones de los trucos no se publican: muchas de
