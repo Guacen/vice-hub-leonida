@@ -14,6 +14,7 @@
   const G = window.LEONIDA_GEO;
   const T = window.LEONIDA_TILES || null;
   const GU = window.LEONIDA_GUIDE || null; // guía por tipo de lugar, región y personaje (opcional)
+  const TR = window.LEONIDA_TROPHIES || null; // «Cazando el platino» (opcional)
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -60,15 +61,21 @@
     .map((id) => (typeof id === 'string' ? LEGACY_IDS[id] || id : null)).filter((id) => id && POI.has(id)));
   const LM_GIDS = new Set(G.landmarks.map((l) => l[6]));
   const sanitizeGids = (list) => new Set((Array.isArray(list) ? list : []).filter((g) => typeof g === 'string' && LM_GIDS.has(g)));
+  // Trofeos: los 54 que se marcan a mano (el platino llega solo al tener los demás)
+  const TRO = TR ? TR.list : [];
+  const TBY = new Map(TRO.map((t) => [t.id, t]));
+  const sanitizeTro = (list) => new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && TBY.has(id)));
 
   const state = {
     tab: 'mapa',
     discovered: new Set(),
     visited: new Set(), // lugares GTADB marcados como visitados (id GTADB)
-    settings: { style: T ? 'illustrated' : 'tactical', fog: false, gtadb: true, lmCat: 'all', labels: true, minimap: false, hintSeen: false, player: null, splashSeen: false },
+    trophies: new Set(), // trofeos conseguidos (id de LEONIDA_TROPHIES)
+    settings: { style: T ? 'illustrated' : 'tactical', fog: false, gtadb: true, lmCat: 'all', labels: true, minimap: false, hintSeen: false, player: null, splashSeen: false, progView: 'map' },
     minutes: 150, weather: 'Despejado',
     mapCounty: 'Todos', mapCat: 'Todos',
     radarFilter: 'Todos', secretView: 'eggs', checkQuery: '', checkStatus: 'Todos',
+    troGroup: 'all', troStatus: 'all', troOpen: new Set(),
     baseCat: 'dinero',
     selected: null, routeTarget: null
   };
@@ -80,6 +87,7 @@
         const o = JSON.parse(raw);
         state.discovered = sanitizeIds(o.discovered);
         state.visited = sanitizeGids(o.visited);
+        state.trophies = sanitizeTro(o.trophies);
         Object.assign(state.settings, o.settings && typeof o.settings === 'object' ? pickSettings(o.settings) : {});
       } catch (e) { /* datos corruptos: se ignoran */ }
     } else {
@@ -95,11 +103,12 @@
     if (typeof s.gtadb === 'boolean') out.gtadb = s.gtadb;
     if (typeof s.lmCat === 'string' && (s.lmCat === 'all' || D.gtadbCats[s.lmCat])) out.lmCat = s.lmCat;
     if (typeof s.splashSeen === 'boolean') out.splashSeen = s.splashSeen;
+    if (s.progView === 'map' || s.progView === 'platino') out.progView = s.progView;
     if (s.player && Number.isFinite(s.player.x) && Number.isFinite(s.player.y)) out.player = { x: +s.player.x, y: +s.player.y };
     return out;
   }
   function save() {
-    store.set(KEY, JSON.stringify({ v: 2, discovered: [...state.discovered], visited: [...state.visited], settings: state.settings }));
+    store.set(KEY, JSON.stringify({ v: 2, discovered: [...state.discovered], visited: [...state.visited], trophies: [...state.trophies], settings: state.settings }));
   }
 
   /* =============================== Aviso ================================ */
@@ -300,6 +309,26 @@
     return `<section class="hidden-box"><p class="hidden-title">${esc(title)}</p>${lead}${here.map((x) => spoilerHtml(x)).join('')}${sub}</section>`;
   }
 
+  /* ===================== Cazando el platino: piezas ===================== */
+  const GRADE = { pt: 'Platino', g: 'Oro', s: 'Plata', b: 'Bronce' };
+  const CUP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0V4z"/><path d="M16.5 5.5h3v1.5a3 3 0 0 1-3 3M7.5 5.5h-3v1.5a3 3 0 0 0 3 3M12 13.5V17M8.5 20.5h7M9.5 17h5"/></svg>';
+  const medal = (g) => `<span class="medal m-${g}" aria-hidden="true">${CUP_SVG}</span>`;
+  const TGROUP = new Map((TR ? TR.groups : []).map(([id, ic, label, sub]) => [id, { id, ic, label, sub }]));
+  // Ficha de la Guía por id («m-vaults» → «dinero:5») para los botones de ida y vuelta
+  const CARD_AT = new Map();
+  D.catalogTabs.forEach(([cat]) => (D.catalog[cat] || []).forEach((it, i) => CARD_AT.set(it.id, `${cat}:${i}`)));
+  // Trofeos ligados a cada punto del mapa y a cada ficha de la Guía (los de historia no: son spoiler)
+  const TRO_BY_POI = new Map(), TRO_BY_CARD = new Map();
+  const pushTo = (m, k, v) => { if (!m.has(k)) m.set(k, []); if (!m.get(k).includes(v)) m.get(k).push(v); };
+  TRO.filter((t) => !t.story).forEach((t) => {
+    t.pois.forEach(([id]) => pushTo(TRO_BY_POI, id, t));
+    (t.card ? [t.card[0]] : []).concat(t.rev || []).filter((c) => CARD_AT.has(c)).forEach((c) => pushTo(TRO_BY_CARD, c, t));
+  });
+  const troDoneCount = () => TRO.filter((t) => state.trophies.has(t.id)).length;
+  /** Accesos «Trofeo · Bronce / Capital Offense ›» que llevan a su paso a paso. */
+  const troLinks = (list) => (list && list.length ? `<div class="tro-links">${list.map((t) =>
+    `<button class="tro-link" data-action="goto-trophy" data-id="${esc(t.id)}">${medal(t.grade)}<span><span class="lbl">Trofeo · ${GRADE[t.grade]}${state.trophies.has(t.id) ? ' · ✓ conseguido' : ' · cómo conseguirlo'}</span><span class="nm">${esc(t.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>` : '');
+
   const NAME_RX = GU ? (GU.names || []).map(([rx, txt]) => [new RegExp(rx, 'i'), txt]) : [];
   const nameWhat = (lm) => { const n = lm.name.split(',')[0]; const hit = NAME_RX.find(([rx]) => rx.test(n)); return hit ? hit[1] : ''; };
   /** Cuerpo de la ficha de un lugar GTADB: qué es, secreto, y el resto plegado. */
@@ -392,6 +421,7 @@
           <div class="fact"><span class="fact-k">Cuándo</span><span class="fact-v">${esc(p.when)}</span></div>
           <div class="fact"><span class="fact-k">Recompensa</span><span class="fact-v reward">${esc(p.reward)}</span></div>
         </div>
+        ${troLinks(TRO_BY_POI.get(p.id))}
         <p class="sheet-desc">${esc(p.what)}</p>
         ${secretBox || bulFold(tx.todo, p.todo) + bulFold(tx.find, p.find)}
         ${hiddenBlock({ gid: verified ? p.anchor : null, x: p.x, y: p.y, skip: [p.id].concat(p.secret || []), mystery })}
@@ -555,9 +585,17 @@
     searchIndex.push({ sel: { kind: 'card', id: `${cat}:${i}` }, name: it.name, meta: `Guía · ${label.replace(/^\S+\s+/, '')}${it.subtitle ? ' · ' + it.subtitle : ''}`, color, glyph,
       hay: norm([it.name, it.subtitle, it.text, label].concat(it.list || [], it.steps || []).join(' ')), boost: 1 });
   }));
+  // Trofeos: «platino», «Little Boxes» o «garajes» llevan a su paso a paso (los de historia no se indexan: spoiler)
+  if (TR) {
+    searchIndex.push({ sel: { kind: 'plat', id: 'platino' }, name: 'Cazando el platino', meta: `Progreso · los ${TR.meta.total} trofeos paso a paso`, color: '#d97706', glyph: 'star',
+      hay: norm(`cazando el platino trofeos trofeo logros ${TR.meta.platinum}`), alias: ['platino', 'trofeos', 'logros'], boost: 3 });
+    TRO.filter((t) => !t.story).forEach((t) => searchIndex.push({ sel: { kind: 'trophy', id: t.id }, name: t.name, meta: `Trofeo · ${GRADE[t.grade]} · ${t.req}`, color: '#d97706', glyph: 'star',
+      hay: norm(`${t.name} ${t.req} trofeo ${GRADE[t.grade]}`), boost: 1 }));
+  }
   const areaIndex = G.labels.districts.concat(G.labels.cities, G.labels.regions).filter((v, i, a) => a.findIndex((w) => w[0] === v[0]) === i)
     .map(([name, x, y]) => ({ area: true, name, x, y, hay: norm(name) }));
 
+  const SEARCH_ACT = { card: 'data-action="goto-card"', trophy: 'data-action="goto-trophy"', plat: 'data-action="open-plat"' };
   let searchT = 0;
   function runSearch(q) {
     const list = $('search-results');
@@ -575,7 +613,7 @@
     const hits = searchIndex.map((it) => [score(it), it]).filter((s) => s[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 25).map((s) => s[1]);
     if (!areas.length && !hits.length) { list.innerHTML = '<li class="no-res">Sin resultados. Prueba con otra palabra (por ejemplo «armería» o «Infernus»).</li>'; list.hidden = false; return; }
     list.innerHTML = areas.map((a) => `<li><button data-action="goto-area" data-x="${a.x}" data-y="${a.y}" role="option"><span class="sw" data-c="#0f172a">${icon('pin')}</span><span><span class="nm">${esc(a.name)}</span><span class="meta">Zona del mapa</span></span></button></li>`).join('')
-      + hits.map((h) => `<li><button ${h.sel.kind === 'card' ? 'data-action="goto-card"' : `data-action="goto" data-kind="${h.sel.kind}"`} data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}">${icon(h.glyph)}</span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
+      + hits.map((h) => `<li><button ${SEARCH_ACT[h.sel.kind] || `data-action="goto" data-kind="${h.sel.kind}"`} data-id="${esc(h.sel.id)}" role="option"><span class="sw" data-c="${esc(h.color)}">${icon(h.glyph)}</span><span><span class="nm">${esc(h.name)}</span><span class="meta">${esc(h.meta)}</span></span></button></li>`).join('');
     paintSwatches(list);
     list.hidden = false;
   }
@@ -738,8 +776,137 @@
     else { state.discovered.add(id); toast(sheetTxt(POI.get(id)).toast); }
     save(); syncAll();
   }
+
+  /* ========================= Cazando el platino ========================= */
+  // Resumen arriba (anillo + cuánto falta), plan en 3 pasos plegable y la lista:
+  // cada trofeo es una fila con casilla y, al tocarlo, su paso a paso. Los de la
+  // historia van tapados (nombre y misión son spoiler) salvo con «Spoilers abiertos».
+  const troShown = (t) => !t.story || !!state.settings.spoilers;
+  function setProgressView(v) {
+    state.settings.progView = v === 'platino' && TR ? 'platino' : 'map';
+    const plat = state.settings.progView === 'platino';
+    $('progress-map').hidden = plat;
+    $('progress-plat').hidden = !plat;
+    document.querySelectorAll('[data-action="progress-view"]').forEach((b) => {
+      const on = b.dataset.view === state.settings.progView;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    if (state.tab === 'checklist') {
+      const h = plat ? '#platino' : '#checklist';
+      if (location.hash !== h) history.replaceState(null, '', h);
+    }
+  }
+  function renderPlatPlan() {
+    if (!TR) return;
+    const m = TR.meta;
+    $('plat-badges').innerHTML = [['⏱ ≈ 200 h', ''], ['📈 Dificultad 4/10', ''], ['✓ Nada perdible', 'ok'], ['🎮 Una partida, sin online', '']]
+      .map(([txt, cls]) => `<span class="badge ${cls}">${esc(txt)}</span>`).join('');
+    $('plat-plan-body').innerHTML = `<p class="fine">${m.total} trofeos: ${esc(m.split)} (${m.hiddenCount} ocultos).</p>
+      <ol class="plan">${m.roadmap.map(([t, h, p]) => `<li><span class="plan-t">${esc(t)}<span class="plan-h">${esc(h)}</span></span><p>${esc(p)}</p></li>`).join('')}</ol>
+      <p class="plan-sub">Reglas de oro</p>${bulList(m.rules)}
+      ${fold('Datos y fuentes', `<dl class="facts">${m.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><ul class="src">${srcLinks(m.src)}</ul>`)}`;
+    // El plan se abre solo a quien empieza; con algún trofeo marcado queda plegado (se abre al tocarlo)
+    $('plat-plan').open = state.trophies.size === 0;
+  }
+  function troBody(t) {
+    const done = state.trophies.has(t.id);
+    const mark = `<button class="btn btn-ghost ${done ? 'is-on' : ''}" data-action="toggle-trophy" data-id="${esc(t.id)}">${done ? '✓ Conseguido' : 'Marcar como conseguido'}</button>`;
+    const facts = `<div class="facts-row"><div class="fact"><span class="fact-k">Desde</span><span class="fact-v">${esc(t.when)}</span></div><div class="fact"><span class="fact-k">Trofeo</span><span class="fact-v">${GRADE[t.grade]}${t.hidden ? ' · oculto' : ''}</span></div></div>`;
+    const src = sourcesFold(t.src, [SSTATUS[t.status] || '']);
+    if (!troShown(t)) {
+      return `${facts}<p>Sale solo al avanzar en la historia: es obligatorio, así que no se puede perder.</p>
+        <details class="spoiler"><summary><span class="sp-k">🔒 Nombre y misión</span><span class="sp-h" aria-hidden="true"></span></summary><div class="sp-body"><p class="sp-t">${esc(t.name)}</p><p>${esc(t.mission)}</p></div></details>
+        <div class="btn-row">${mark}</div>${src}`;
+    }
+    const go = t.pois.filter(([id]) => POI.has(id)).map(([id, label]) => `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(id)}">🧭 ${esc(label)}</button>`)
+      .concat(t.lm.map(([g, label]) => [LM_BY_GID.get(g), label]).filter(([l]) => l).map(([l, label]) => `<button class="btn btn-ghost" data-action="goto" ${gotoAttrs(l)}>🧭 ${esc(label)}</button>`))
+      .concat(t.at ? [`<button class="btn btn-ghost" data-action="goto-area" data-x="${t.at.x}" data-y="${t.at.y}">🗺️ Ver la zona (≈ ${esc(t.at.label)})</button>`] : [])
+      .concat(t.card && t.card[0].startsWith('tab:') && D.catalog[t.card[0].slice(4)] ? [`<button class="btn btn-ghost" data-action="base-tab" data-cat="${esc(t.card[0].slice(4))}">📖 ${esc(t.card[1])}</button>`] : [])
+      .concat(t.card && CARD_AT.has(t.card[0]) ? [`<button class="btn btn-ghost" data-action="goto-card" data-id="${esc(CARD_AT.get(t.card[0]))}">📖 ${esc(t.card[1])}</button>`] : []);
+    return `${facts}
+      ${t.story ? `<p>${esc(t.mission)}</p>` : ''}
+      <ol class="steps">${t.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+      ${t.tip ? `<p class="tro-tip">💡 ${esc(t.tip)}</p>` : ''}
+      ${t.note ? `<p class="claim">≈ ${esc(t.note)}</p>` : ''}
+      <div class="btn-row">${mark}${go.join('')}</div>${src}`;
+  }
+  function troItem(t) {
+    const done = state.trophies.has(t.id), open = state.troOpen.has(t.id), shown = troShown(t);
+    const name = shown ? t.name : `🔒 Oculto · capítulo ${t.chapter}`;
+    const req = t.story ? (shown ? `Historia · capítulo ${t.chapter}` : 'Sale solo al avanzar en la historia') : t.req;
+    return `<li class="tro ${done ? 'done' : ''}" id="tro-${esc(t.id)}">
+      <div class="tro-row">
+        <button class="tro-check" data-action="toggle-trophy" data-id="${esc(t.id)}" role="checkbox" aria-checked="${done}" aria-label="Conseguido: ${esc(name)}"><span class="box" aria-hidden="true">${done ? '✓' : ''}</span></button>
+        <button class="tro-open" data-action="tro-open" data-id="${esc(t.id)}" aria-expanded="${open}" aria-controls="trb-${esc(t.id)}">${medal(t.grade)}<span class="tro-txt"><span class="tro-name">${esc(name)}</span><span class="tro-req"><span class="visually-hidden">${GRADE[t.grade]}. </span>${esc(req)}</span></span></button>
+      </div>
+      <div class="tro-body" id="trb-${esc(t.id)}"${open ? '' : ' hidden'}>${open ? troBody(t) : ''}</div>
+    </li>`;
+  }
+  function renderTrophies() {
+    if (!TR) return;
+    const all = TRO.length, got = troDoneCount(), plat = got >= all;
+    const n = got + (plat ? 1 : 0), total = all + 1;
+    $('plat-num').textContent = n;
+    $('plat-stroke').style.strokeDashoffset = (201.06 - (n / total) * 201.06).toFixed(2);
+    $('plat-sub').textContent = plat ? '¡Platino conseguido! Leonida es tuya.'
+      : got ? `Te faltan ${all - got} para el platino. ¡Sigue así!` : 'Marca los que ya tengas y sigue el plan de abajo.';
+    const groups = [['all', 'Todos', TRO]].concat(TR.groups.map(([id, ic, label]) => [id, `${ic} ${label}`, TRO.filter((t) => t.group === id)]));
+    $('tro-groups').innerHTML = groups.map(([id, label, list]) => {
+      const on = state.troGroup === id, d = list.filter((t) => state.trophies.has(t.id)).length;
+      return `<button class="chip ${on ? 'is-on' : ''}" data-action="tro-group" data-group="${id}" aria-pressed="${on}">${esc(label)} <span class="n">${d}/${list.length}</span></button>`;
+    }).join('');
+    const vis = TRO.filter((t) => (state.troGroup === 'all' || t.group === state.troGroup)
+      && (state.troStatus === 'all' || (state.troStatus === 'done') === state.trophies.has(t.id)));
+    let html = '', last = null;
+    vis.forEach((t) => {
+      if (state.troGroup === 'all' && t.group !== last) {
+        const g = TGROUP.get(t.group);
+        html += `<li class="tro-head"><b>${esc(g.ic)} ${esc(g.label)}</b> <span>${esc(g.sub)}</span></li>`;
+        last = t.group;
+      }
+      html += troItem(t);
+    });
+    $('tro-list').innerHTML = html || `<li class="empty">${state.troStatus === 'done' ? 'Aún no has marcado ningún trofeo. Toca la casilla de uno cuando lo consigas.' : '¡No te falta ninguno de este tipo! Prueba con otro.'}</li>`;
+  }
+  function toggleTrophyOpen(id, btn) {
+    const t = TBY.get(id), body = $('trb-' + id);
+    if (!t || !body) return;
+    const open = !state.troOpen.has(id);
+    if (open) { state.troOpen.add(id); body.innerHTML = troBody(t); } else state.troOpen.delete(id);
+    body.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  function toggleTrophy(id, fromList) {
+    if (!TBY.has(id)) return;
+    if (state.trophies.has(id)) { state.trophies.delete(id); toast('Trofeo marcado como pendiente'); }
+    else {
+      state.trophies.add(id);
+      const got = troDoneCount();
+      toast(got >= TRO.length ? `🏆 ¡Platino! «${TR.meta.platinum}»` : `🏆 ¡Conseguido! Llevas ${got} de ${TRO.length + 1}`);
+    }
+    save(); renderTrophies(); renderBase();
+    if (state.selected) openSheet(state.selected);
+    // Teclado y lectores de pantalla: el foco vuelve a la casilla de ese trofeo si sigue en la lista
+    const again = fromList && $('tro-list').querySelector(`[data-id="${CSS.escape(id)}"][data-action="toggle-trophy"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
+  /** Abre «Cazando el platino» con ese trofeo desplegado y a la vista. */
+  function gotoTrophy(id) {
+    const t = TBY.get(id);
+    if (!t) return;
+    if (state.troGroup !== 'all' && state.troGroup !== t.group) state.troGroup = 'all';
+    if (state.troStatus !== 'all') { state.troStatus = 'all'; setSegment('[data-action="tro-status"]', 'status', 'all'); }
+    state.troOpen.add(id);
+    switchTab('checklist'); setProgressView('platino'); save(); renderTrophies();
+    const li = $('tro-' + id);
+    if (li) {
+      li.scrollIntoView({ block: 'start' });
+      li.classList.remove('is-flash'); void li.offsetWidth; li.classList.add('is-flash');
+    }
+  }
   async function exportJson() {
-    const payload = { app: 'Vice Hub — Guía independiente de GTA VI', format: 'vicehub-progress', v: 2, exportedAt: new Date().toISOString(), discoveredIds: [...state.discovered], visitedGtadbIds: [...state.visited] };
+    const payload = { app: 'Vice Hub — Guía independiente de GTA VI', format: 'vicehub-progress', v: 2, exportedAt: new Date().toISOString(), discoveredIds: [...state.discovered], visitedGtadbIds: [...state.visited], trophyIds: [...state.trophies] };
     const text = JSON.stringify(payload, null, 2);
     const name = `vicehub-leonida-${new Date().toISOString().slice(0, 10)}.json`;
     // App nativa: el WebView no descarga archivos; se guarda con el selector del sistema
@@ -769,8 +936,9 @@
         if (!Array.isArray(list)) throw new Error('formato');
         state.discovered = sanitizeIds(list);
         if (parsed && Array.isArray(parsed.visitedGtadbIds)) state.visited = sanitizeGids(parsed.visitedGtadbIds);
+        if (parsed && Array.isArray(parsed.trophyIds)) state.trophies = sanitizeTro(parsed.trophyIds);
         save(); syncAll();
-        toast(`✓ Copia restaurada (${state.discovered.size} de ${D.pois.length})`);
+        toast(`✓ Copia restaurada (${state.discovered.size} de ${D.pois.length}${state.trophies.size ? ` · ${state.trophies.size} trofeos` : ''})`);
       } catch (e) { toast('Ese archivo no es una copia de Vice Hub'); }
     };
     reader.readAsText(file);
@@ -791,7 +959,8 @@
         .map(([id, label]) => `<button class="btn btn-ghost" data-action="goto" data-kind="poi" data-id="${esc(id)}">🧭 ${esc(label)}</button>`).join('');
       const lmGo = [].concat(it.lm || []).map((g) => LM_BY_GID.get(g)).filter(Boolean).map((l) =>
         `<button class="btn btn-ghost" data-action="goto" ${gotoAttrs(l)}>🧭 ${esc(l.name.split(',')[0])}</button>`).join('');
-      const go = layer + poiGo + lmGo
+      const plat = it.platino && TR ? '<button class="btn btn-grad" data-action="open-plat">🏆 Abrir «Cazando el platino»</button>' : '';
+      const go = plat + layer + poiGo + lmGo
         || (it.at ? `<button class="btn btn-ghost" data-action="goto-area" data-x="${it.at.x}" data-y="${it.at.y}">🗺️ Ver la zona (≈ ${esc(it.at.label)})</button>` : '');
       const facts = it.facts && it.facts.length ? `<dl class="facts">${it.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
       const st = it.status && SSTATUS[it.status];
@@ -802,6 +971,7 @@
         ${it.list && it.list.length ? `<ul class="db-list">${it.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
         ${facts}
         ${go ? `<div class="btn-row">${go}</div>` : ''}
+        ${troLinks(TRO_BY_CARD.get(it.id))}
         ${it.src && it.src.length || st ? fold('Fuentes y fiabilidad', `${st ? `<p class="${it.status === 'ok' ? 'fine' : 'claim'}">${esc(st)}</p>` : ''}${it.src && it.src.length ? `<ul class="src">${srcLinks(it.src)}</ul>` : ''}`) : ''}
       </article>`;
     }).join('');
@@ -824,7 +994,8 @@
     if (tab === 'mapa') requestAnimationFrame(() => map._resize());
     if (tab === 'radar') renderRadar();
     if (changed && tab !== 'mapa') $('tab-' + tab).scrollTop = 0;
-    if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+    const hash = '#' + (tab === 'checklist' && state.settings.progView === 'platino' ? 'platino' : tab);
+    if (location.hash !== hash) history.replaceState(null, '', hash);
   }
   let lastFocus = null;
   function openModal(id) {
@@ -860,7 +1031,7 @@
   function syncAll() {
     map.setDiscovered(state.discovered);
     map.setVisited(state.visited);
-    renderTime(); renderRadar(); renderSecretPlaces(); renderChecklist(); renderBase();
+    renderTime(); renderRadar(); renderSecretPlaces(); renderChecklist(); renderTrophies(); renderBase();
     if (state.selected) openSheet(state.selected);
   }
 
@@ -902,7 +1073,7 @@
       case 'toggle-spoilers':
         state.settings.spoilers = !state.settings.spoilers; save(); applyMapStyle();
         if (state.selected) openSheet(state.selected);
-        renderSecretPlaces();
+        renderSecretPlaces(); renderTrophies();
         break;
       case 'open-filters': $('search-results').hidden = true; openModal('filter-modal'); break;
       case 'map-info': openModal('info-modal'); break;
@@ -962,9 +1133,22 @@
       case 'radar-filter': state.radarFilter = t.dataset.f; renderRadar(); break;
       case 'secret-view': setSecretView(t.dataset.view); break;
       case 'check-status': state.checkStatus = t.dataset.status; setSegment('[data-action="check-status"]', 'status', state.checkStatus); renderChecklist(); break;
+      case 'progress-view': setProgressView(t.dataset.view); save(); if (state.tab === 'checklist') $('tab-checklist').scrollTop = 0; break;
+      case 'tro-status': state.troStatus = t.dataset.status; setSegment('[data-action="tro-status"]', 'status', state.troStatus); renderTrophies(); break;
+      case 'tro-group': state.troGroup = t.dataset.group; renderTrophies(); break;
+      case 'tro-open': toggleTrophyOpen(id, t); break;
+      case 'toggle-trophy': toggleTrophy(id, !!t.closest('#tro-list')); break;
+      case 'goto-trophy':
+      case 'open-plat':
+        closeModals(); $('search-results').hidden = true;
+        if (t.closest('#search-results')) { $('map-search').value = ''; runSearch(''); $('map-search').blur(); }
+        if (a === 'goto-trophy') gotoTrophy(id);
+        else { switchTab('checklist'); setProgressView('platino'); save(); $('tab-checklist').scrollTop = 0; }
+        break;
+      case 'base-tab': state.baseCat = t.dataset.cat; renderBase(); switchTab('base'); break;
       case 'export': exportJson(); break;
       case 'ask-reset': openModal('reset-modal'); break;
-      case 'do-reset': state.discovered.clear(); state.visited.clear(); save(); syncAll(); closeModals(); toast('Progreso borrado'); break;
+      case 'do-reset': state.discovered.clear(); state.visited.clear(); state.trophies.clear(); save(); syncAll(); closeModals(); toast('Progreso borrado'); break;
       case 'close-modal': closeModals(); break;
       case 'reload-app': location.reload(); break;
       case 'base-cat': {
@@ -1008,11 +1192,15 @@
   document.body.classList.add('on-map');
   updateCoords(map.player.x, map.player.y);
   setSecretView('eggs');
+  if (!TR) $('pv-plat').parentElement.hidden = true;
+  renderPlatPlan();
+  setProgressView(state.settings.progView);
   syncAll();
   if (!state.settings.splashSeen) $('splash').hidden = false;
   else showHint();
   const initial = (location.hash || '').slice(1);
-  if (initial && initial !== 'mapa') switchTab(initial);
+  if (initial === 'platino' && TR) { setProgressView('platino'); switchTab('checklist'); }
+  else if (initial && initial !== 'mapa') switchTab(initial);
 
   /* ============================ Service Worker ============================ */
   // La app se sirve desde caché (funciona sin conexión). Cuando llega una versión nueva,

@@ -5,7 +5,7 @@
  * detalle se guardan al verse, en una caché propia con límite de tamaño.
  */
 'use strict';
-const VERSION = 'vicehub-v2.6.0';
+const VERSION = 'vicehub-v2.7.0';
 const CORE = `${VERSION}-core`;
 const RUNTIME = `${VERSION}-runtime`;
 const TILE_CACHE = 'vicehub-tiles-yanis18-v2'; // independiente de la versión de la app (v2: agua corregida + z6)
@@ -19,6 +19,7 @@ const PRECACHE = [
   './data/leonida-tiles.js',
   './data/leonida-data.js',
   './data/leonida-guide.js',
+  './data/leonida-trophies.js',
   './js/map-engine.js',
   './js/app.js',
   './icons/icon.svg',

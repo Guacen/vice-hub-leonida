@@ -285,7 +285,14 @@ window.LEONIDA_GUIDE = {
     dxv_firebug: ["Dexerto — Firebug Dominator", "https://www.dexerto.com/wikis/gta-6/vehicles/standout/ripped-shredded/firebug-dominator/"],
     dxv_martha: ["Dexerto — Martha's Vamos", "https://www.dexerto.com/wikis/gta-6/vehicles/standout/ripped-shredded/marthas-vamos/"],
     dxv_goldrope: ["Dexerto — Gold Rope Infernus", "https://www.dexerto.com/wikis/gta-6/vehicles/standout/blinged-up/gold-rope-infernus/"],
-    dxv_goldrush: ["Dexerto — Gold Rush Tempesta", "https://www.dexerto.com/wikis/gta-6/vehicles/standout/blinged-up/gold-rush-tempesta/"]
+    dxv_goldrush: ["Dexerto — Gold Rush Tempesta", "https://www.dexerto.com/wikis/gta-6/vehicles/standout/blinged-up/gold-rush-tempesta/"],
+    // Cazando el platino (guías de trofeos, en inglés salvo GIGA, en alemán)
+    ppx_trophies: ["PowerPyx — Guía de trofeos y hoja de ruta", "https://www.powerpyx.com/gta-6-grand-theft-auto-vi-trophy-guide-roadmap/"],
+    gb_trophylist: ["GTABase — Lista de trofeos y cómo conseguirlos", "https://www.gtabase.com/articles/gta-6/gta-6-achievements-trophies-list-ps5-xbox-series"],
+    fb_trophies: ["FinalBoss — Guía de trofeos y ruta al platino", "https://finalboss.io/gta-6-trophy-achievement-guide"],
+    giga_trophies: ["GIGA — Guía de trofeos (alemán)", "https://www.giga.de/games/gta-6-trophaeen-leitfaden-roadmap-fuer-alle-erfolge-achievements--01M702WD79H0081MRE45GA0Z9H"],
+    gl_trophies: ["GameLeap — Lista de trofeos explicada", "https://www.gameleap.com/articles/gta-6-trophies-achievements-list"],
+    boom_trophies: ["GTA BOOM — Los 55 trofeos y el platino", "https://www.gtaboom.com/every-gta-6-trophy-and-achievement-at-launch-and-how-to-unlock-them-fc5f"]
   },
 
   /* ------------------------------------------------------------ Tipos */

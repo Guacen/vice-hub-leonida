@@ -109,6 +109,25 @@ lo garantice.
 - Los datos pueden cambiar con parches del juego. Los iconos del mapa y las ilustraciones de las
   tarjetas son trazados SVG propios.
 
+## Cazando el platino (`data/leonida-trophies.js`)
+
+Los pasos, consejos y el plan de los 55 trofeos son **textos propios** en español que resumen, con
+nuestras palabras, lo que explican las guías de trofeos publicadas tras el lanzamiento. No se ha
+copiado texto, tabla ni imagen de ninguna de ellas, y cada trofeo enlaza sus fuentes.
+Fuentes principales: la guía y hoja de ruta de **PowerPyx** y la lista de **GTABase**; se han
+contrastado con **FinalBoss**, **GIGA** (alemán), **GameLeap** y **GTA BOOM**, además de las fichas
+de la guía de lugares (`LEONIDA_GUIDE.src`) que ya se citaban para colecciones, actividades y dinero.
+
+- Los nombres de los trofeos se dejan en inglés, tal como los recogen esas guías; el menú del juego
+  puede mostrarlos traducidos.
+- Cuando las guías no coinciden en un requisito (por ejemplo, cuántas historias de «Strangers &
+  Freaks» cuentan, o si la meditación del capítulo 1 se puede perder) el trofeo lo indica
+  (`status: 'var'`, «Las fuentes discrepan») y aconseja la opción segura.
+- La dificultad (4/10), las horas (≈ 200) y el «nada perdible» son **estimaciones de las guías**, no
+  datos oficiales de Rockstar Games.
+- Los 12 trofeos de la historia se muestran ocultos: su nombre y la misión solo se ven tras un spoiler.
+- Las medallas y la copa son trazados SVG propios.
+
 ## Tipografías
 
 Barlow Condensed, Plus Jakarta Sans y JetBrains Mono (Google Fonts, SIL Open Font License 1.1).

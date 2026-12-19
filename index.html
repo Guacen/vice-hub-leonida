@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <title>Vice Hub — Guía independiente de GTA VI</title>
-  <meta name="description" content="Guía independiente y no oficial creada por fans: mapa interactivo de Leonida con guía de cada lugar (qué es, qué hacer, qué encontrar), dónde está cada coche, easter eggs, checklist 100% y guía de garajes. Sin afiliación con Rockstar Games ni Take-Two Interactive." />
+  <meta name="description" content="Guía independiente y no oficial creada por fans: mapa interactivo de Leonida con guía de cada lugar (qué es, qué hacer, qué encontrar), dónde está cada coche, easter eggs, checklist 100%, guía de garajes y los 55 trofeos paso a paso para el platino. Sin afiliación con Rockstar Games ni Take-Two Interactive." />
   <meta name="theme-color" content="#090514" />
   <meta name="color-scheme" content="dark" />
 
@@ -30,6 +30,7 @@
   <script defer src="./data/leonida-tiles.js"></script>
   <script defer src="./data/leonida-data.js"></script>
   <script defer src="./data/leonida-guide.js"></script>
+  <script defer src="./data/leonida-trophies.js"></script>
   <script defer src="./js/map-engine.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
@@ -58,7 +59,7 @@
       <ul class="splash-points">
         <li><span aria-hidden="true">🗺️</span> Toca cualquier punto del mapa para saber qué hay.</li>
         <li><span aria-hidden="true">🔒</span> Los secretos van tapados: solo los ves si quieres.</li>
-        <li><span aria-hidden="true">🏆</span> Marca lo que encuentres y sigue tu progreso.</li>
+        <li><span aria-hidden="true">🏆</span> Marca lo que encuentres y caza el platino, trofeo a trofeo.</li>
       </ul>
       <p class="legal-box">
         <strong>Guía independiente y no oficial creada por fans, sin afiliación con Rockstar Games ni Take-Two Interactive.</strong>
@@ -193,8 +194,14 @@
     <section id="tab-checklist" class="tab tab-page" aria-labelledby="progress-title" hidden>
       <header class="page-head">
         <h1 id="progress-title" class="display page-title">Progreso</h1>
-        <p class="page-sub">Tu camino al 100 %. Se guarda solo en este móvil, sin cuentas.</p>
+        <p class="page-sub">Lo que llevas del mapa y tus trofeos. Se guarda solo en este móvil, sin cuentas.</p>
       </header>
+      <div class="seg seg-full seg-2" role="tablist" aria-label="Qué progreso ver">
+        <button id="pv-map" class="seg-btn is-on" data-action="progress-view" data-view="map" role="tab" aria-selected="true" aria-controls="progress-map">Tu mapa</button>
+        <button id="pv-plat" class="seg-btn" data-action="progress-view" data-view="platino" role="tab" aria-selected="false" aria-controls="progress-plat">🏆 Cazando el platino</button>
+      </div>
+
+      <div id="progress-map" class="stack stack-lg" role="tabpanel" aria-labelledby="pv-map">
       <div class="panel progress-panel">
         <div class="progress-head">
           <div class="ring" aria-hidden="true">
@@ -223,6 +230,46 @@
         </div>
       </div>
       <ul id="check-list" class="check-list"></ul>
+      </div>
+
+      <!-- Cazando el platino: los 55 trofeos paso a paso -->
+      <div id="progress-plat" class="stack stack-lg" role="tabpanel" aria-labelledby="pv-plat" hidden>
+        <div class="panel progress-panel">
+          <div class="progress-head">
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 80 80">
+                <defs><linearGradient id="platGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde047" /><stop offset="1" stop-color="#ec4899" /></linearGradient></defs>
+                <circle cx="40" cy="40" r="32" class="ring-bg" />
+                <circle id="plat-stroke" cx="40" cy="40" r="32" class="ring-fg ring-plat" />
+              </svg>
+              <div class="ring-label"><div id="plat-num" class="ring-pct">0</div><div class="ring-count">de 55</div></div>
+            </div>
+            <div class="progress-text">
+              <p class="eyebrow">El platino de GTA VI</p>
+              <h2 id="plat-title" class="rank-title">«Vice Got a Price!»</h2>
+              <p id="plat-sub" class="rank-sub"></p>
+            </div>
+          </div>
+          <div id="plat-badges" class="badge-row"></div>
+        </div>
+
+        <details id="plat-plan" class="fold plan-fold" open>
+          <summary><span>Tu plan en 3 pasos</span></summary>
+          <div id="plat-plan-body" class="fold-body"></div>
+        </details>
+
+        <div class="list-tools">
+          <div class="seg seg-full" role="radiogroup" aria-label="Qué trofeos mostrar">
+            <button class="seg-btn is-on" data-action="tro-status" data-status="all" role="radio" aria-checked="true">Todos</button>
+            <button class="seg-btn" data-action="tro-status" data-status="todo" role="radio" aria-checked="false">Me faltan</button>
+            <button class="seg-btn" data-action="tro-status" data-status="done" role="radio" aria-checked="false">Conseguidos</button>
+          </div>
+          <div id="tro-groups" class="chip-row" role="toolbar" aria-label="Tipo de trofeo"></div>
+        </div>
+        <p class="fine">Toca un trofeo para ver el paso a paso. Márcalo con la casilla cuando lo consigas.</p>
+        <ul id="tro-list" class="tro-list"></ul>
+        <p class="note">⚠ Resumen propio de guías de trofeos publicadas tras el lanzamiento (enlazadas en cada trofeo). Los nombres van en inglés, como en esas guías; en tu consola pueden salir traducidos, y los menús pueden llamarse un poco distinto.</p>
+      </div>
 
       <details class="panel backup">
         <summary>Copia de seguridad</summary>

@@ -733,6 +733,7 @@
    * Campos opcionales: facts [[clave, valor]], text, steps (lista numerada), list (viñetas),
    * poiId (punto curado), pois ([[id, etiqueta], …] varios puntos curados), lm (id o ids GTADB),
    * at (zona aproximada {x, y, label}), showCat (botón «ver todos» de una capa del mapa),
+   * platino (botón que abre «Cazando el platino»),
    * status: ok | var | pos | est (est = estimación comunitaria, sin cifra oficial). */
   const CATALOG = {
     dinero: [
@@ -904,9 +905,9 @@
       { id: 't-stats', name: 'Mejoras permanentes', subtitle: 'Salud, resistencia y Focus', price: '4 vías', status: 'var',
         list: ['OVNI y edificio alienígena: salud, resistencia y Focus.', 'Satanás (Port Gellhorn): salud máxima.', 'The Final Flush (Corsair Key): resistencia máxima.', 'Búnkeres del presidente Russo: Focus.', 'Los detalles están en la pestaña 🔒 Secretos.'],
         src: ['dx_ufo', 'dx_satan', 'gb_flush', 'vgc_bunker'] },
-      { id: 't-trophies', name: 'Trofeos', subtitle: '55 en total, 28 ocultos', price: '55', status: 'var',
-        facts: [['Platino', '«Vice Got a Price!»'], ['Reparto', '1 platino, 2 oros, 6 platas y 46 bronces'], ['El más largo', '«A Long Road»: el 100 %'], ['Ojo', 'Los trucos los desactivan']],
-        src: ['gb_trophies', 'ig_trophies'] },
+      { id: 't-trophies', name: 'Trofeos', subtitle: 'Cazando el platino: los 55, paso a paso', price: '55', status: 'ok', platino: true,
+        facts: [['Platino', '«Vice Got a Price!»'], ['Reparto', '1 platino, 2 oros, 6 platas y 46 bronces'], ['Perdibles', 'Ninguno'], ['El más largo', '«A Long Road»: el 100 %'], ['Ojo', 'Los trucos los desactivan']],
+        src: ['ppx_trophies', 'gb_trophylist', 'gb_trophies', 'ig_trophies'] },
       { id: 't-counts', name: 'Recuento de coleccionables', subtitle: 'Mapa de GTABase', price: 'Estimación', status: 'est',
         facts: [['Paquetes ocultos', '205'], ['Armas únicas', '122'], ['Revistas Style', '45'], ['Eventos aleatorios', '608'], ['Easter eggs', '193 (Dexerto cuenta 40; Rockstar no da cifra oficial)']],
         src: ['gb_packages', 'gb_eggmap', 'dx_eggs'] }
